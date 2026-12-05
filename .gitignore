@@ -1,0 +1,26 @@
+## .NET
+bin/
+obj/
+*.user
+TestResults/
+artifacts/
+
+## Node
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+
+## Environment / secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*license*.json
+
+## Local data
+data/
+*.tmp
+.DS_Store
