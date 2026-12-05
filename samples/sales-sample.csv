@@ -1,0 +1,13 @@
+OrderDate,Region,Product,Category,Units,UnitPrice,Revenue,Cost,CustomerID,Channel
+2024-01-08,North,Atlas Widget,Hardware,12,49.00,"$588.00","$290.00",C-1001,Direct
+2024-01-15,South,Atlas Widget,Hardware,8,49.00,"$392.00","$195.00",C-1002,Partner
+2024-01-22,West,Orbit Sensor,Hardware,5,120.00,"$600.00","$330.00",C-1003,Direct
+2024-02-03,North,Orbit Sensor,Hardware,9,120.00,"$1,080.00","$594.00",C-1001,Direct
+2024-02-11,East,Cloud Suite,Software,20,75.00,"$1,500.00","$450.00",C-1004,Online
+2024-02-19,South,Cloud Suite,Software,14,75.00,"$1,050.00","$315.00",C-1005,Online
+2024-03-02,West,Atlas Widget,Hardware,18,49.00,"$882.00","$435.00",C-1003,Partner
+2024-03-14,East,Orbit Sensor,Hardware,7,120.00,"$840.00","$462.00",C-1006,Direct
+2024-03-27,North,Cloud Suite,Software,25,75.00,"$1,875.00","$563.00",C-1002,Online
+2024-04-05,South,Atlas Widget,Hardware,16,49.00,"$784.00","$387.00",C-1005,Partner
+2024-04-18,West,Cloud Suite,Software,22,75.00,"$1,650.00","$495.00",C-1001,Online
+2024-04-29,East,Orbit Sensor,Hardware,11,120.00,"$1,320.00","$726.00",C-1006,Direct

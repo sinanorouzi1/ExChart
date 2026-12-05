@@ -1,0 +1,70 @@
+# Development guide
+
+## Prerequisites
+
+- .NET 9 SDK (the repository targets `net9.0` via `Directory.Build.props`).
+- Optional: Docker for the future PostgreSQL/MinIO topology (not required today).
+
+## Commands
+
+```bash
+dotnet restore ExChart.sln
+dotnet build ExChart.sln
+dotnet test ExChart.sln
+dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
+```
+
+## Project layout
+
+| Project | Rules |
+| --- | --- |
+| `src/ExChart.Domain` | No packages, no I/O. Records and enums only. |
+| `src/ExChart.Analytics` | Pure stages; may read Excel packages; no persistence, no HTTP. |
+| `src/ExChart.Api` | Transport and composition only; no analytical logic. |
+| `tests/...` | Behavioural tests over real inputs. |
+
+Dependencies point inward: Api -> Analytics -> Domain. Never reference Api from Analytics.
+
+## Conventions
+
+- Nullable enabled, warnings are errors, analyzers enabled at `latest-recommended`. Suppress a rule
+  only with a comment explaining why (see `.editorconfig` for the four justified exemptions).
+- File-scoped namespaces, records for contracts, `IReadOnlyList` at boundaries.
+- Public analytical contracts live in Domain; stage inputs/outputs live beside the stage.
+- Every new inference, metric, aggregation, planning or scoring rule needs a test that pins its
+  exact output, including the negative case (what must NOT be produced).
+- Never mutate source values. Transformations are explicit, recorded, and reversible.
+- Missing values propagate as empty, never as zero.
+
+## Adding a type inference rule
+
+1. Add the parse attempt in `TypeInference` in the documented precedence order.
+2. Record a rationale string with counts; ambiguity must fall through to text.
+3. Add tests for the positive case, the ambiguous case, and a near-miss column that must stay text.
+
+## Adding a metric rule
+
+1. Add the name vocabulary to `SemanticHints` (do not inline string checks elsewhere).
+2. Decide the aggregation in `SemanticModelBuilder`, with a rationale and confidence.
+3. Make sure identifiers are never summed, percentages are never summed, and derived metrics use
+   `MetricExpression` rather than computed strings.
+4. Add exact-value tests for the aggregate and its group-level behavior.
+
+## Adding a chart or section
+
+1. State the analytical question and the precondition in `DashboardPlanner`.
+2. If the precondition fails, append the reason to `OmittedSections` — never emit a decorative chart.
+3. Add a test that asserts both the inclusion and a case where it is omitted with a reason.
+
+## Diagnostics
+
+The API response is the diagnostic surface: `warnings`, per-column `rationale`/`typeConfidence`,
+`issues` with codes, `quality.methodology`, and `omittedSections` explain every decision. When a
+dataset looks wrong, start from those fields rather than instrumenting parsers.
+
+## Current technical debt (tracked, intentional)
+
+- In-memory execution caps at 250,000 rows.
+- No persistence, so no idempotency, retries or cleanup to test yet.
+- The API has no authentication; treat it as a development harness only.
+- No frontend; the API contract is the integration point.
