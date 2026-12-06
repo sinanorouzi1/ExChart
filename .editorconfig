@@ -28,3 +28,8 @@ dotnet_diagnostic.CA1826.severity = none
 
 [*.md]
 trim_trailing_whitespace = false
+
+# EF Core generated migrations are machine-written; keep analyzers out of them.
+[src/ExChart.Infrastructure/Persistence/Migrations/*.cs]
+generated_code = true
+dotnet_diagnostic.CA1861.severity = none

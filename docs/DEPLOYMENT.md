@@ -1,7 +1,8 @@
 # Deployment
 
-Status: only the local development run is verified. The container topology below is the target and
-has **not** been built or exercised; there are no Dockerfiles yet.
+Status: the local API run and the PostgreSQL 16 persistence path (migration applied, integration
+tests passing) are verified. The container topology below is the target and has **not** been built
+or exercised; there are no Dockerfiles yet.
 
 ## Local development (verified)
 
@@ -10,12 +11,20 @@ Requires the .NET 9 SDK.
 ```bash
 dotnet build ExChart.sln
 dotnet test ExChart.sln
+
+# apply the checked-in migration to a development database
+export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=postgres'
+dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
+
+# run the API (persistence is registered only when ConnectionStrings:Postgres is set)
+export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 curl -F 'file=@samples/sales-sample.csv' http://127.0.0.1:5099/api/v1/imports/analyze
 ```
 
-No database, cache or object storage is needed for the current analysis endpoint. The API listens
-on the URL you pass; nothing binds publicly by default.
+The analysis endpoint does not require a database. Persistence is registered but not exposed over
+HTTP until authentication can establish a tenant and user. The API listens on the URL you pass;
+nothing binds publicly by default.
 
 ## Target topology (design)
 
@@ -38,7 +47,7 @@ self-hosted install; the vendor-managed deployment runs the same images with per
 
 | Variable | Purpose |
 | --- | --- |
-| `ConnectionStrings__Postgres` | PostgreSQL connection |
+| `ConnectionStrings__Postgres` | PostgreSQL connection (required for persistence) |
 | `Storage__Endpoint`, `Storage__Bucket`, `Storage__AccessKey`, `Storage__SecretKey` | S3-compatible storage |
 | `Auth__Authority`, `Auth__Audience` | OIDC provider |
 | `License__PublicKey` | embedded vendor verification key (public only) |
@@ -62,7 +71,8 @@ licence key never appears in any deployment.
 | Item | State |
 | --- | --- |
 | Local build, tests, API run and upload | verified |
+| PostgreSQL 16 migration, import persistence, cross-tenant isolation | verified against a local server |
 | Public hosting of the API | not attempted (and unsafe: no authentication) |
 | Docker image build and Compose stack | not built |
-| PostgreSQL migration | not written |
+| Row-Level Security policies | not implemented |
 | Backup/restore rehearsal | not performed |

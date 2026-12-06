@@ -16,8 +16,11 @@ Milestone 4-6**. It is not yet a shippable product, and nothing here should be d
 | Semantic model (validated metrics, derived profit/margin, dimensions) | Implemented, tested |
 | Aggregation engine, automatic dashboard planning, grounded insights | Implemented, tested |
 | HTTP API for workbook analysis | Implemented, exercised end-to-end |
-| Identity, organisations, RBAC, multi-tenancy | **Not started** |
-| PostgreSQL persistence, DuckDB/Parquet analytical store, background import jobs | **Not started** (in-memory only) |
+| PostgreSQL persistence with EF Core migrations (users, organisations, members, datasets, versions, columns, profiles, quality, metrics, dimensions, import jobs, dashboards) | Implemented, migration applied and tested |
+| Tenant-scoped repositories with EF query filters and cross-tenant isolation tests | Implemented, tested |
+| Persisting analysis results (dataset version + generated dashboard in one transaction) | Implemented, tested |
+| Identity provider, authentication, RBAC enforcement, Row-Level Security | **Not started** (tables and repositories exist; no sign-in yet) |
+| DuckDB/Parquet analytical store, background import workers | **Not started** (in-memory engine today) |
 | Licensing, reporting, AI assistant, collaboration, admin UI | **Not started** |
 | Web application (Next.js, design system, dashboards, studio) | **Not started** |
 
@@ -35,6 +38,19 @@ dotnet test ExChart.sln
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 ```
 
+Persistence tests need a PostgreSQL server. Point them at one or use the documented local
+instance:
+
+```bash
+# schema is created from the checked-in migration by the test fixture
+export EXCHART_TEST_POSTGRES='Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres'
+dotnet test tests/ExChart.Persistence.Tests
+
+# apply migrations to a development database
+export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=postgres'
+dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
+```
+
 Analyse a workbook:
 
 ```bash
@@ -47,12 +63,14 @@ semantic model, the dashboard plan, and insights derived from computed aggregate
 ## Repository layout
 
 ```
-src/ExChart.Domain/        Framework-free domain model (profiles, semantic model, dashboard plan)
-src/ExChart.Analytics/     Ingestion, inference, profiling, semantics, aggregation, planning
-src/ExChart.Api/           ASP.NET Core minimal API host
-tests/ExChart.Analytics.Tests/  xUnit tests over real CSV/XLSX inputs
-samples/                   Sample data
-docs/                      Architecture, data processing, API, security and status documents
+src/ExChart.Domain/            Framework-free domain model (profiles, semantic model, dashboard plan, persistence entities)
+src/ExChart.Analytics/         Ingestion, inference, profiling, semantics, aggregation, planning
+src/ExChart.Infrastructure/    EF Core + PostgreSQL, tenant filters, repositories, import persistence
+src/ExChart.Api/               ASP.NET Core minimal API host
+tests/ExChart.Analytics.Tests/     xUnit tests over real CSV/XLSX inputs
+tests/ExChart.Persistence.Tests/   PostgreSQL integration and cross-tenant isolation tests
+samples/                       Sample data
+docs/                          Architecture, data processing, API, security and status documents
 ```
 
 ## Documentation

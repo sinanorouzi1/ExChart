@@ -1,12 +1,21 @@
 using System.Text.Json.Serialization;
 using ExChart.Analytics;
 using ExChart.Analytics.Ingestion;
+using ExChart.Infrastructure;
 using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<AnalysisPipeline>();
+
+// Persistence is opt-in until the identity layer can resolve a tenant and user. Registering it
+// without authentication would create an unscoped, unauthorised write surface.
+var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    builder.Services.AddExChartPersistence(postgresConnectionString);
+}
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());

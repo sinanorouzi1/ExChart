@@ -6,8 +6,15 @@
 dotnet test ExChart.sln
 ```
 
-35 tests currently pass. They run against real CSV text and real XLSX files generated with
-ClosedXML; nothing is mocked at the ingestion, inference, profiling, aggregation or planning layers.
+47 tests currently pass: 35 analytics tests and 12 persistence tests. The analytics tests run
+against real CSV text and real XLSX files generated with ClosedXML; nothing is mocked at the
+ingestion, inference, profiling, aggregation or planning layers. Persistence tests run against a
+real PostgreSQL database created from the checked-in migration.
+
+```bash
+export EXCHART_TEST_POSTGRES='Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres'
+dotnet test tests/ExChart.Persistence.Tests
+```
 
 ## What is covered
 
@@ -33,6 +40,15 @@ reported as KPI values.
 **Statistics (3 tests)** — median for odd/even counts, interpolated percentiles, sample standard
 deviation.
 
+**Persistence and isolation (12 tests)** — a full import writes the version, 7 columns with typed
+statistics, 6 metrics, 3 dimensions and a 5-section dashboard draft transactionally; persisted
+metric keys and section counts match the pipeline output exactly; widget order and metric
+references survive; idempotency keys reuse a completed import; re-importing into a dataset produces
+version 2; a failed import records a failed job and no version; datasets, dashboards and import jobs
+are scoped to the active organisation; a cross-organisation write is rejected; importing into
+another organisation's dataset is rejected; an unresolved tenant sees nothing and cannot import; the
+query filter is per-context, not pinned by model caching.
+
 ## Assertions that pin analytical meaning
 
 - Revenue total `7000`, cost `4050`, profit `2950`, margin `2950/7000`, four distinct customers.
@@ -46,6 +62,8 @@ These are exact-value assertions on purpose: a refactor that changes arithmetic 
 
 - No API-level integration tests (the endpoint is exercised manually with `curl` during
   development).
+- No Row-Level Security tests because RLS is not enabled; isolation is tested at the repository and
+  query-filter level against a real database.
 - No cross-tenant, authorization, licensing, or upload-abuse tests, because those subsystems do not
   exist yet. They become mandatory with Milestones 2-3.
 - No performance or large-file tests; the in-memory limit is enforced but throughput is unmeasured.

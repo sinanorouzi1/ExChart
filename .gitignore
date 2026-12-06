@@ -20,7 +20,8 @@ dist/
 *.key
 *license*.json
 
-## Local data
+## Local data and tooling
 data/
+.devpg/
 *.tmp
 .DS_Store

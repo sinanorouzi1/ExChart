@@ -1,7 +1,9 @@
 # API documentation
 
 Status: one endpoint exists. It is a development surface with **no authentication**; do not expose
-it beyond localhost. The full versioned surface is listed as design at the end.
+it beyond localhost. Persistence is implemented in `WorkbookImportService` and registered when
+`ConnectionStrings:Postgres` is configured, but no persistence endpoint is exposed until a signed-in
+principal can establish a tenant and user. The full versioned surface is listed as design at the end.
 
 ## Conventions
 

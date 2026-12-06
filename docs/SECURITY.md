@@ -3,8 +3,9 @@
 ## Current posture (important)
 
 The API has **no authentication or authorization**. It must not be exposed beyond localhost.
-There is no persistence, so there is no tenant data to isolate yet. This document separates what
-exists from what is mandatory before any deployment.
+Persistence exists, so tenant data can now be stored — but the tenant can only be established
+programmatically, not from a signed-in principal. This document separates what exists from what is
+mandatory before any deployment.
 
 ## Implemented now
 
@@ -18,6 +19,12 @@ exists from what is mandatory before any deployment.
 - **Deterministic strictness.** Nullable reference types, warnings-as-errors and reference
   assemblies keep the compile surface honest.
 
+- **Tenant scoping.** Every tenant-owned row carries `organization_id`; EF global query filters are
+  parameterised per context; repositories reject writes for a different organisation; an unresolved
+  tenant matches no rows. `tests/ExChart.Persistence.Tests` proves read, write, dashboard, import-job
+  and unresolved-tenant isolation against a real PostgreSQL database. Row-Level Security is not yet
+  enabled.
+
 ## Required before the first deployment (blocking)
 
 1. **Authentication**: password hashing with a memory-hard algorithm (Argon2id or PBKDF2 with
@@ -25,8 +32,9 @@ exists from what is mandatory before any deployment.
    revocation, MFA, account lockout.
 2. **Authorization**: central permission policies, resource-level checks, no reliance on hidden UI.
    Every endpoint declares a permission; tests assert denial without it.
-3. **Tenant isolation**: organisation resolved from the validated principal, not the request;
-   RLS policies and an automated cross-tenant test suite.
+3. **Tenant isolation**: organisation resolved from the validated principal, not the request. Query
+   filters, scoped repositories and cross-tenant tests are implemented; Row-Level Security and
+   principal-based resolution remain required.
 4. **CSRF and cookies**: SameSite cookies, CSRF tokens for cookie-authenticated mutations,
    `Secure`/`HttpOnly`/`__Host-` prefixes, strict CORS allowlists.
 5. **Secrets**: no secrets in source; per-environment secret store; encryption keys rotatable.

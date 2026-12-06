@@ -48,7 +48,7 @@ Dependencies point inward and downward only:
 ```
 Api  ---> Analytics ---> Domain
  |                         ^
- +--> Infrastructure ------+   (identity, persistence, storage, jobs) *design*
+ +--> Infrastructure ------+   (EF Core/PostgreSQL, tenancy, repositories; implemented)
 ```
 
 - `ExChart.Domain` has no framework, I/O or package dependencies. It owns profiles, semantic
@@ -64,11 +64,11 @@ Api  ---> Analytics ---> Domain
 | # | Module | Responsibility | State |
 | --- | --- | --- | --- |
 | 1 | Identity | Accounts, sessions, MFA, OIDC | not started |
-| 2 | Organisations | Tenants, membership, invitations | not started |
-| 3 | RBAC | Roles, permissions, policy enforcement | not started |
-| 4 | Tenancy | Tenant resolution and isolation | not started |
+| 2 | Organisations | Tenants, membership, invitations | schema + persistence implemented; invitations and API not started |
+| 3 | RBAC | Roles, permissions, policy enforcement | membership role persisted; enforcement not started |
+| 4 | Tenancy | Tenant resolution and isolation | query filters + scoped repositories implemented and tested; principal-based resolution and RLS pending |
 | 5 | Licensing | Signed perpetual licences, entitlements | design |
-| 6 | Datasets | Dataset metadata and versions | design |
+| 6 | Datasets | Dataset metadata and versions | implemented with persistence and versioning |
 | 7 | Storage | Object storage and references | design |
 | 8 | Ingestion | CSV/XLSX/XLS parsing | implemented |
 | 9 | Profiling | Column and dataset statistics | implemented |
@@ -79,7 +79,7 @@ Api  ---> Analytics ---> Domain
 | 14 | Statistics | Descriptive statistics | implemented |
 | 15 | KPI management | Custom metrics and persistence | design |
 | 16 | Visualisation | ECharts option generation | design |
-| 17 | Dashboards | Persistence, versions, publishing | design |
+| 17 | Dashboards | Persistence, versions, publishing | generated draft persisted; versioning/publishing pending |
 | 18 | Studio | Visual editing | not started |
 | 19 | AI assistant | Grounded NL analysis | design |
 | 20 | Insights/anomalies | Anomaly detection, forecasting | not started |
@@ -89,7 +89,7 @@ Api  ---> Analytics ---> Domain
 | 24 | Audit | Audit log and activity history | design |
 | 25 | Administration | Users, orgs, storage, jobs | design |
 | 26 | Integrations | Additional connectors | not started |
-| 27 | Jobs | Durable background processing | design |
+| 27 | Jobs | Durable background processing | import job records persisted (pending/running/completed/failed); no worker yet |
 | 28 | Observability | Logs, traces, metrics, health | partial: health check only |
 
 ## 4. Analysis pipeline (implemented)
@@ -114,7 +114,15 @@ Stages are synchronous and in-memory. Rows above `AnalysisPipeline.MaxRowsInMemo
 rejected rather than risking memory exhaustion. The DuckDB/Parquet stage will replace the
 in-memory table while keeping the same stage contracts.
 
-## 5. Planned request path (design)
+## 5. Persistence (implemented) and planned request path
+
+`WorkbookImportService` wraps the unchanged `AnalysisPipeline`: it records an `ImportJob`, runs the
+analysis, then writes the dataset version (columns, top values, quality issues, metrics, dimensions)
+and the generated dashboard draft (sections, widgets, metric links, filters, insights) inside one
+transaction. Failed imports leave the job `Failed` with a message and no version. Idempotency keys
+reuse a completed import; importing into an existing dataset creates the next version.
+
+The HTTP request path remains design because authentication does not exist yet:
 
 1. Client uploads to `POST /api/v1/imports`, authenticated and authorised against the organisation.
 2. The API validates size/type, streams the file to object storage under a random key, and writes

@@ -3,6 +3,7 @@
 ## Prerequisites
 
 - .NET 9 SDK (the repository targets `net9.0` via `Directory.Build.props`).
+- PostgreSQL 16 for persistence work and for the persistence tests.
 - Optional: Docker for the future PostgreSQL/MinIO topology (not required today).
 
 ## Commands
@@ -12,6 +13,16 @@ dotnet restore ExChart.sln
 dotnet build ExChart.sln
 dotnet test ExChart.sln
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
+
+# persistence: apply migrations, then run integration tests against a real server
+export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=postgres'
+dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
+export EXCHART_TEST_POSTGRES='Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres'
+dotnet test tests/ExChart.Persistence.Tests
+
+# add a migration after changing the model
+dotnet ef migrations add <Name> --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
+dotnet ef migrations has-pending-model-changes --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
 ```
 
 ## Project layout
@@ -20,6 +31,7 @@ dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 | --- | --- |
 | `src/ExChart.Domain` | No packages, no I/O. Records and enums only. |
 | `src/ExChart.Analytics` | Pure stages; may read Excel packages; no persistence, no HTTP. |
+| `src/ExChart.Infrastructure` | EF Core/PostgreSQL, tenancy, repositories and import persistence. Must not contain analytical rules. |
 | `src/ExChart.Api` | Transport and composition only; no analytical logic. |
 | `tests/...` | Behavioural tests over real inputs. |
 
@@ -35,6 +47,18 @@ Dependencies point inward: Api -> Analytics -> Domain. Never reference Api from 
   exact output, including the negative case (what must NOT be produced).
 - Never mutate source values. Transformations are explicit, recorded, and reversible.
 - Missing values propagate as empty, never as zero.
+
+## Tenant rules (mandatory)
+
+- Resolve the organisation from the validated principal only; never accept it from a request field.
+- Every tenant-owned entity implements `ITenantEntity` and carries `OrganizationId`; the context
+  applies the query filter automatically.
+- Reads go through tenant-scoped repositories. Do not query `DbContext.DbSet` directly outside
+  repositories or the import service.
+- Writes must pass `EnsureOwnedByCurrentTenant`; never construct a row for another organisation.
+- Add a cross-tenant test in `tests/ExChart.Persistence.Tests` for every new tenant-owned table.
+- GUID keys are application-generated; keep `ValueGeneratedNever` so new children of an existing
+  aggregate are inserted, not updated.
 
 ## Adding a type inference rule
 
@@ -65,6 +89,7 @@ dataset looks wrong, start from those fields rather than instrumenting parsers.
 ## Current technical debt (tracked, intentional)
 
 - In-memory execution caps at 250,000 rows.
-- No persistence, so no idempotency, retries or cleanup to test yet.
-- The API has no authentication; treat it as a development harness only.
+- Persistence is synchronous inside the request path; the worker and checkpoints are not built.
+- Row-Level Security is not enabled; tenant isolation is application-level with tests.
+- The API has no authentication; persistence is registered but not exposed over HTTP.
 - No frontend; the API contract is the integration point.
