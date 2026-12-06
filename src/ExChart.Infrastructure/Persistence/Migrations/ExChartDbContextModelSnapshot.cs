@@ -92,6 +92,14 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("primary_temporal_dimension_key");
 
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("PublishedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by_user_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -109,6 +117,20 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<int>("VersionNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version_number");
 
                     b.HasKey("Id")
                         .HasName("pk_dashboards");
@@ -217,6 +239,54 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_dashboard_insights_dashboard_id_ordinal");
 
                     b.ToTable("dashboard_insights", (string)null);
+                });
+
+            modelBuilder.Entity("ExChart.Domain.Persistence.DashboardRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("DashboardId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dashboard_id");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dashboard_revisions");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_dashboard_revisions_organization_id");
+
+                    b.HasIndex("DashboardId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dashboard_revisions_dashboard_id_version_number");
+
+                    b.ToTable("dashboard_revisions", (string)null);
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardSectionEntity", b =>
@@ -596,6 +666,53 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_dimensions_dataset_version_id_dimension_key");
 
                     b.ToTable("dimensions", (string)null);
+                });
+
+            modelBuilder.Entity("ExChart.Domain.Persistence.IdentityToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_identity_tokens_token_hash");
+
+                    b.HasIndex("UserId", "Purpose")
+                        .HasDatabaseName("ix_identity_tokens_user_id_purpose");
+
+                    b.ToTable("identity_tokens", (string)null);
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.ImportJob", b =>
@@ -1030,6 +1147,10 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(320)")
                         .HasColumnName("email");
 
+                    b.Property<DateTimeOffset?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_verified_at");
+
                     b.Property<int>("FailedLoginCount")
                         .HasColumnType("integer")
                         .HasColumnName("failed_login_count");
@@ -1066,6 +1187,61 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_users_normalized_email");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("ExChart.Domain.Persistence.WidgetDataPointEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DimensionValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dimension_value");
+
+                    b.Property<string>("MetricKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("metric_key");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset?>("PeriodStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_start");
+
+                    b.Property<long>("RecordCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("record_count");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("WidgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("widget_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dashboard_widget_values");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_dashboard_widget_values_organization_id");
+
+                    b.HasIndex("WidgetId", "Ordinal")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dashboard_widget_values_widget_id_ordinal");
+
+                    b.ToTable("dashboard_widget_values", (string)null);
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.WidgetMetric", b =>
@@ -1123,6 +1299,16 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_dashboard_insights_dashboards_dashboard_id");
                 });
 
+            modelBuilder.Entity("ExChart.Domain.Persistence.DashboardRevision", b =>
+                {
+                    b.HasOne("ExChart.Domain.Persistence.Dashboard", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("DashboardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dashboard_revisions_dashboards_dashboard_id");
+                });
+
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardSectionEntity", b =>
                 {
                     b.HasOne("ExChart.Domain.Persistence.Dashboard", null)
@@ -1175,6 +1361,16 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_dimensions_dataset_versions_dataset_version_id");
+                });
+
+            modelBuilder.Entity("ExChart.Domain.Persistence.IdentityToken", b =>
+                {
+                    b.HasOne("ExChart.Domain.Persistence.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_tokens_users_user_id");
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.Metric", b =>
@@ -1238,6 +1434,16 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("ExChart.Domain.Persistence.WidgetDataPointEntity", b =>
+                {
+                    b.HasOne("ExChart.Domain.Persistence.DashboardWidgetEntity", null)
+                        .WithMany("Values")
+                        .HasForeignKey("WidgetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dashboard_widget_values_dashboard_widgets_widget_id");
+                });
+
             modelBuilder.Entity("ExChart.Domain.Persistence.WidgetMetric", b =>
                 {
                     b.HasOne("ExChart.Domain.Persistence.DashboardWidgetEntity", "Widget")
@@ -1256,6 +1462,8 @@ namespace ExChart.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Insights");
 
+                    b.Navigation("Revisions");
+
                     b.Navigation("Sections");
                 });
 
@@ -1267,6 +1475,8 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardWidgetEntity", b =>
                 {
                     b.Navigation("Metrics");
+
+                    b.Navigation("Values");
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.Dataset", b =>

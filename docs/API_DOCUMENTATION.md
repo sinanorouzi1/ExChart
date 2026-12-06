@@ -1,9 +1,10 @@
 # API documentation
 
-Status: analysis, authentication, organisations, imports, datasets and dashboards are implemented.
+Status: analysis, authentication, account lifecycle, organisations, member administration,
+imports, datasets, dashboards, dashboard versioning and computed widget values are implemented.
 Existing data endpoints require a bearer token; the stateless analysis endpoint remains anonymous.
-This is still a development surface: there is no email verification, MFA, rate limiting or
-Row-Level Security. The full versioned surface is listed as design at the end.
+This is still a development surface: there is no MFA or audit log, and email is logged rather than
+delivered. Remaining design-only endpoints are listed at the end.
 
 ## Conventions
 
@@ -137,7 +138,22 @@ token. A reused token returns `401 refresh_reused` and revokes the session.
 `POST /api/v1/auth/logout` -> `204`, body `{ "refreshToken" }`. Revokes every token in the session.
 
 `GET /api/v1/auth/me` (bearer) -> `200` with `id`, `email`, `displayName`, `organizationId`, `role`,
-`sessionId`.
+`sessionId`, `emailVerified`.
+
+`POST /api/v1/auth/change-password` (bearer) -> `204`, body `{ "currentPassword", "newPassword" }`.
+Revokes every refresh token belonging to the user.
+
+`POST /api/v1/auth/verify-email/request` (bearer) -> `202`. Issues a single-use 24-hour token and
+retires earlier unused ones.
+
+`POST /api/v1/auth/verify-email/confirm` -> `204`, body `{ "token" }`. Expired or reused tokens
+return `410 token_expired`; unknown tokens return `400 token_invalid`.
+
+`POST /api/v1/auth/password-reset/request` -> `202`, body `{ "email" }`. Always the same response,
+whether or not an account exists. A 1-hour single-use token is issued for an active account.
+
+`POST /api/v1/auth/password-reset/confirm` -> `204`, body `{ "token", "newPassword" }`. Changes the
+password, clears lockout, consumes all outstanding reset tokens and revokes every session.
 
 ### Session response
 
@@ -163,6 +179,32 @@ token. A reused token returns `401 refresh_reused` and revokes the session.
 `POST /api/v1/auth/switch-organization` (bearer) -> `200` session scoped to the requested
 organisation. Body `{ "organizationId" }`; non-members receive `403 not_a_member`.
 
+All routes below require `Owner` or `Administrator` and the tenant must equal the caller's
+organisation.
+
+`GET /api/v1/organizations/{organizationId}/members` -> members with `userId`, `email`,
+`displayName`, `role`, `joinedAt`.
+
+`POST .../members` -> `201`, body `{ "email", "role" }`. The account must already exist
+(`404 user_not_found` otherwise). `409 already_member` for a duplicate.
+
+`PATCH .../members/{userId}` -> `200`, body `{ "role" }`. `409 last_owner` if it would remove the
+last owner.
+
+`DELETE .../members/{userId}` -> `204`. `409 last_owner` for the final owner.
+
+`GET .../invitations` -> pending and closed invitations.
+
+`POST .../invitations` -> `201`, body `{ "email", "role", "validityDays"? }`. The response contains
+the plaintext `token` exactly once; only its SHA-256 hash is stored. Earlier pending invitations for
+the same address are revoked.
+
+`DELETE .../invitations/{invitationId}` -> `204`.
+
+`POST /api/v1/invitations/accept` (bearer) -> `200` member summary, body `{ "token" }`. The signed-in
+account's email must match the invitation (`403 invitation_email_mismatch`); expired or used tokens
+return `410 invitation_expired`.
+
 ## 5. Datasets, imports and dashboards
 
 All routes require a bearer token and resolve the tenant from its `org` claim, then re-check
@@ -187,22 +229,42 @@ and `reusedExisting`. Invalid workbooks return `422 workbook_invalid`; a foreign
 `GET /api/v1/datasets` -> list; `GET /api/v1/datasets/{id}` -> dataset with version summaries
 (version number, sheet, row/column counts, quality score).
 
-`GET /api/v1/dashboards` -> list; `GET /api/v1/dashboards/{id}` -> generated dashboard with ordered
-sections, widgets, metric keys, filters and insights.
+`GET /api/v1/dashboards` -> list with `status`, `versionNumber`, `publishedAt`;
+`GET /api/v1/dashboards/{id}` -> generated dashboard with ordered sections, widgets, filters and
+insights. Every widget carries `values`: the computed KPI, category or monthly points
+(`metricKey`, `dimensionValue`, `periodStart`, `value`, `recordCount`) calculated from the analysed
+rows when the version was imported.
+
+Dashboard mutations require the `dashboard:manage` policy (`Owner`, `Administrator`,
+`DataAdministrator`, `Analyst`, `DashboardEditor`).
+
+`PATCH /api/v1/dashboards/{id}` -> `200`, body `{ "title"?, "subtitle"?, "sections"?: [{ "sectionId",
+"title"?, "description"?, "widgets"?: [{ "widgetId", "title"? }] }] }`. Only presentation fields
+are accepted; unknown section or widget ids return `404`, blank titles `400`. Each accepted edit
+increments `versionNumber` and writes a snapshot.
+
+`POST /api/v1/dashboards/{id}/publish` and `/unpublish` -> `200` dashboard. Publishing sets
+`publishedAt` and records a snapshot flagged published; repeating the same transition returns `409`.
+
+`GET /api/v1/dashboards/{id}/revisions` -> version summaries (`versionNumber`, `isPublished`,
+`createdByUserId`, `createdAt`).
+
+`GET /api/v1/dashboards/{id}/revisions/{version}` -> the stored JSON snapshot.
+
+`POST /api/v1/dashboards/{id}/revisions/{version}/restore` -> `200` dashboard with a new version
+number; the restore itself is recorded as a snapshot.
 
 Another organisation's identifiers return `404`, never `403`, so existence is not disclosed.
 
 ## 6. Planned surface (design, not implemented)
 
-Email verification, password reset, member invitations/roles, MFA: `/auth/verify`, `/auth/reset`,
-`/organizations/{id}/members`, `/auth/mfa`.
-Datasets and imports: `/datasets/{id}/worksheets`, `/profile`, `/quality`, `/imports/{id}/status`,
-`/imports/{id}/cancel`.
+MFA: `/auth/mfa`.
+Datasets and imports: `/datasets/{id}/profile`, `/quality`, `/imports/{id}/cancel`.
 Analytics: `/analytics/query`, `/metrics`, `/semantic-models`.
-Dashboards: `/{id}/widgets`, `/{id}/publish`, `/{id}/versions`.
+Dashboard filtering: `/{id}/query` executing widget filters and date ranges.
 Reporting: `/reports`, `/{id}/export`, `/schedules`.
 Assistant: `/assistant/conversations`, `/{id}/messages`.
-Administration: `/admin/jobs`, `/admin/health`, `/admin/licenses`, `/admin/audit`.
+Administration: `/admin/jobs`, `/admin/audit`.
 
 All will use cursor or page+size pagination, explicit filter and sort parameters, validation
 Problem Details with field errors, and idempotency keys on mutating imports, exports and publishes.

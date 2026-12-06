@@ -36,6 +36,9 @@ public sealed class DashboardRepository(ExChartDbContext db, ITenantContext tena
             .Include(d => d.Sections.OrderBy(s => s.Ordinal))
             .ThenInclude(s => s.Widgets.OrderBy(w => w.Ordinal))
             .ThenInclude(w => w.Metrics.OrderBy(m => m.Ordinal))
+            .Include(d => d.Sections)
+            .ThenInclude(s => s.Widgets)
+            .ThenInclude(w => w.Values.OrderBy(v => v.Ordinal))
             .Include(d => d.Filters.OrderBy(f => f.Ordinal))
             .Include(d => d.Insights.OrderBy(i => i.Ordinal))
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);

@@ -7,8 +7,9 @@ can actually support.
 ## Status (honest)
 
 This repository contains **Milestone 1 (foundation), the analytical core of Milestones 4-6, the
-persistence layer, and the first authentication/tenancy slice of Milestone 2**. It is not yet a
-shippable product, and nothing here should be deployed publicly.
+persistence layer, the identity/tenancy surface of Milestone 2, Row-Level Security, dashboard
+versioning and the first Next.js web application**. It is not yet a shippable product: email is
+logged rather than delivered, and nothing here should be deployed publicly.
 
 | Area | State |
 | --- | --- |
@@ -22,15 +23,17 @@ shippable product, and nothing here should be deployed publicly.
 | Persisting analysis results (dataset version + generated dashboard in one transaction) | Implemented, tested |
 | Password authentication, JWT access tokens, rotating refresh tokens with reuse detection, lockout | Implemented, tested |
 | Tenant resolution from the validated token, per-request membership check, role policies | Implemented, tested |
-| HTTP endpoints for imports, datasets and dashboards (bearer token required) | Implemented, exercised live |
-| Email verification, password reset, MFA, Row-Level Security, audit log | **Not started** |
-| Member administration (list/add/change role/remove), invitations, password change, rate limiting, refresh-token cleanup | Implemented, tested |
+| HTTP endpoints for imports, datasets, dashboards and dashboard revisions (bearer token required) | Implemented, exercised live |
+| Row-Level Security on 17 tenant tables plus a per-command session interceptor | Implemented, tested against a non-superuser role |
+| Email verification, password reset, member administration, invitations, password change, rate limiting, refresh-token cleanup | Implemented, tested |
+| MFA, audit log | **Not started** |
+| Dashboard computed values, editing, publishing and immutable version snapshots | Implemented, tested |
+| Next.js web application: auth, verification, reset, imports, datasets, dashboards with charts, team | Implemented, production build passes |
 | DuckDB/Parquet analytical store, background import workers | **Not started** (in-memory engine today) |
-| Licensing, reporting, AI assistant, collaboration, admin UI | **Not started** |
-| Web application (Next.js, design system, dashboards, studio) | **Not started** |
+| Licensing, reporting, AI assistant, collaboration, admin console | **Not started** |
 
-The API has password authentication and per-organisation authorisation, but no email
-verification, MFA, rate limiting or Row-Level Security; it remains a development surface. See
+Email verification and password reset exist, but `IEmailSender`'s default implementation only logs
+the message: no provider is configured, so links do not leave the server. See
 [docs/STATUS.md](docs/STATUS.md) for what is done, what remains and the next steps, and
 [docs/SECURITY.md](docs/SECURITY.md) for the controls required before any deployment.
 
@@ -48,7 +51,11 @@ export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=post
 dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
 export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
 export Auth__SigningKey='change-me-at-least-32-characters-long-key'
+export App__PublicUrl='http://localhost:3000'
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
+
+# web app (proxies /api to http://127.0.0.1:5099)
+cd web && npm install && npm run dev
 ```
 
 `Auth__SigningKey` is mandatory outside Development. In Development an ephemeral key is generated
@@ -91,6 +98,7 @@ src/ExChart.Domain/            Framework-free domain model (profiles, semantic m
 src/ExChart.Analytics/         Ingestion, inference, profiling, semantics, aggregation, planning
 src/ExChart.Infrastructure/    EF Core + PostgreSQL, tenant filters, repositories, import persistence
 src/ExChart.Api/               ASP.NET Core minimal API host
+web/                           Next.js 15 web application (dashboard viewer, imports, team)
 tests/ExChart.Analytics.Tests/     xUnit tests over real CSV/XLSX inputs
 tests/ExChart.Persistence.Tests/   PostgreSQL integration and cross-tenant isolation tests
 tests/ExChart.Api.Tests/           HTTP auth, tenancy and endpoint tests against the real host

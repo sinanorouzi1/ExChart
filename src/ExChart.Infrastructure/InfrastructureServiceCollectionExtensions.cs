@@ -7,6 +7,7 @@ using ExChart.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace ExChart.Infrastructure;
@@ -23,10 +24,16 @@ public static class InfrastructureServiceCollectionExtensions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        services.AddDbContext<ExChartDbContext>(options => options
+        services.AddScoped<TenantConnectionInterceptor>();
+        services.AddScoped<TenantCommandInterceptor>();
+
+        services.AddDbContext<ExChartDbContext>((provider, options) => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(
                 typeof(ExChartDbContext).Assembly.GetName().Name))
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(
+                provider.GetRequiredService<TenantConnectionInterceptor>(),
+                provider.GetRequiredService<TenantCommandInterceptor>()));
 
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
@@ -34,6 +41,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IImportJobRepository, ImportJobRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<WorkbookImportService>();
+        services.AddScoped<Dashboards.DashboardStudioService>();
         services.TryAddAnalysisPipeline();
 
         return services;
@@ -65,10 +73,28 @@ public static class InfrastructureServiceCollectionExtensions
             }, "Auth configuration is invalid: a signing key of at least 32 characters is required.")
             .ValidateOnStart();
 
+        services.AddOptions<AppOptions>()
+            .Bind(configuration.GetSection(AppOptions.SectionName))
+            .Validate(options =>
+            {
+                try
+                {
+                    options.Validate();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }, "App configuration is invalid: PublicUrl must be absolute and the token lifetimes must be in range.")
+            .ValidateOnStart();
+
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<PasswordHasher>();
         services.AddSingleton<AccessTokenService>();
+        services.TryAddSingleton<IEmailSender, LoggingEmailSender>();
         services.AddScoped<AuthService>();
+        services.AddScoped<AccountLifecycleService>();
         services.AddScoped<OrganizationAdministrationService>();
         services.AddHostedService<RefreshTokenCleanupService>();
 

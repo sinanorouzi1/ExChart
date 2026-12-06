@@ -110,7 +110,7 @@ public sealed class WorkbookImportService(
             dataset.Versions.Add(version);
 
             var dashboard = AnalysisPersistenceMapper.MapDashboard(
-                analysis.Dashboard, organizationId, version.Id, userId, now);
+                analysis.Dashboard, analysis.WidgetSeries, organizationId, version.Id, userId, now);
             db.Dashboards.Add(dashboard);
 
             dataset.UpdatedAt = now;

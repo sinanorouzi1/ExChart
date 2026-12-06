@@ -85,6 +85,8 @@ if (persistenceEnabled)
             policy.RequireClaim("role", AuthPolicies.Writers));
         options.AddPolicy(AuthPolicies.OrganizationManage, policy =>
             policy.RequireClaim("role", AuthPolicies.Administrators));
+        options.AddPolicy(AuthPolicies.DashboardManage, policy =>
+            policy.RequireClaim("role", AuthPolicies.DashboardEditors));
     });
 
     builder.Services.AddRateLimiter(options =>

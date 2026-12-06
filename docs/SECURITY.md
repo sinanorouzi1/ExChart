@@ -2,10 +2,11 @@
 
 ## Current posture (important)
 
-The API now has password authentication, JWT access tokens, rotating refresh tokens and
-organisation-scoped authorisation. It still lacks email verification, password reset, MFA, rate
-limiting and Row-Level Security, so it must not be exposed beyond localhost. This document
-separates what exists from what is mandatory before any deployment.
+The API now has password authentication, JWT access tokens, rotating refresh tokens,
+organisation-scoped authorisation, email verification, password reset, rate limiting and Row-Level
+Security on tenant data. It still lacks MFA, an audit log, a real email provider (the default sender
+only logs) and RLS on the identity bootstrap tables, so it must not be exposed beyond localhost.
+This document separates what exists from what is mandatory before any deployment.
 
 ## Implemented now
 
@@ -32,35 +33,59 @@ separates what exists from what is mandatory before any deployment.
   tenant matches no rows. The tenant is read from the validated token's `org` claim and membership is
   re-checked in the database on every authenticated request, so a removed member or forged claim is
   rejected. `tests/ExChart.Persistence.Tests` and `tests/ExChart.Api.Tests` prove read, write,
-  dashboard, import-job, HTTP and unresolved-tenant isolation against a real database. Row-Level
-  Security is not yet enabled.
-- **Authorisation.** Read and import policies are evaluated from the token role claim; tests assert
-  that anonymous callers get 401 and viewers cannot import (403). There is no endpoint that accepts
-  an organisation id from the request body.
+  dashboard, import-job, HTTP and unresolved-tenant isolation against a real database.
+- **Row-Level Security.** Every table carrying `organization_id` (17 tables) has `ENABLE` and
+  `FORCE ROW LEVEL SECURITY` plus a `tenant_isolation` policy comparing the row's organisation to
+  `current_setting('app.organization_id', true)`. A scoped interceptor republishes that setting
+  before every command, so a tenant resolved after the connection opened cannot leave a stale
+  value. With no tenant the zero GUID is set and no row matches.
+  `RowLevelSecurityTests` switches to a non-owner, non-superuser role and proves zero rows without
+  a setting, only the active organisation's rows with it, and a rejected cross-tenant insert. The
+  policy set deliberately excludes `users`, `organizations`, `organization_members` and
+  `refresh_tokens`: sign-in must enumerate memberships before a tenant exists.
+- **Deployment requirement for RLS.** Policies are bypassed for superusers and (without `FORCE`)
+  table owners. The application must connect as a dedicated role that owns nothing and is not a
+  superuser; the test fixture creates exactly such a role (`exchart_rls_app`) to verify the
+  policies. Connecting as the migration owner in development means RLS is present but bypassed.
+- **Account lifecycle.** Email verification and password reset use 32-byte random tokens stored
+  only as SHA-256 hashes, with 24-hour and 1-hour lifetimes, single use, and retirement of prior
+  tokens. Password reset revokes every refresh token. Reset requests always return `202`, so the
+  endpoint does not disclose whether an account exists.
+- **Email delivery gap.** `IEmailSender` defaults to `LoggingEmailSender`, which writes the full
+  message including the link to the application log. That is a development convenience, not a
+  production control: configure a transactional provider before deployment and ensure logs never
+  contain live tokens afterwards.
+- **Dashboard integrity.** Editing accepts presentation fields only (title, subtitle, section and
+  widget titles); metric and dimension references are fixed to the immutable dataset version. Each
+  mutation writes a JSONB snapshot with an incrementing version number; publish/unpublish and
+  restore also snapshot, and the revision endpoints require the `dashboard:manage` policy.
+- **Authorisation.** Read, import, organisation-administration and dashboard-management policies
+  are evaluated from the token role claim; tests assert that anonymous callers get 401, viewers
+  cannot import or edit dashboards (403), and non-administrators cannot manage members (403). There
+  is no endpoint that accepts an organisation id from the request body.
 
 ## Required before the first deployment (blocking)
 
-1. **Account lifecycle**: email verification, password reset, MFA, member invitations and role
-   management, and revocation of all sessions when a password changes.
-2. **Rate limiting** per identity and per IP on login, refresh and upload endpoints (lockout covers
-   only per-account password guessing).
-3. **Database-level isolation**: Row-Level Security on every tenant table with a per-transaction
-   connection interceptor and direct-SQL tests. Application filters are in place but are the only
-   enforcement today.
-4. **Authorization completeness**: member-management endpoints with a last-owner invariant; every
-   new endpoint must declare a policy and have a denial test.
+1. **Email delivery and verification policy**: implement `IEmailSender` against a provider and
+   decide whether unverified accounts may sign in. Today verification is advisory.
+2. **MFA and audit logging**: TOTP with recovery codes, and an append-only audit record for
+   authentication, permission, import, export and publish events.
+3. **Remaining isolation**: a user-scoped RLS policy for `organization_members` (so the bootstrap
+   tables are covered too) and a deployment role that is neither owner nor superuser.
+4. **Authorization completeness**: every new endpoint must declare a policy and have a denial test.
 5. **CSRF and cookies**: if cookies are introduced for the web app, SameSite, CSRF tokens,
    `Secure`/`HttpOnly`/`__Host-` prefixes and a strict CORS allowlist.
 6. **Secrets**: the signing key comes from the platform secret store, is at least 32 characters and
-   is rotated with an overlap window; no secrets in source or images.
+   is rotated with an overlap window; no secrets in source or images. The web app stores session
+   tokens in `localStorage`, so a strict Content-Security-Policy and HTTPS are mandatory.
 7. **Audit logging** for authentication events, permission changes, imports, exports and licence
    activation, with actor, tenant, target and timestamp.
 8. **Antivirus scanning** of uploads before parsing, or an explicit documented acceptance decision.
 9. **TLS** termination, HSTS, secure headers, and encrypted backups.
 10. **Data lifecycle**: retention settings, deletion propagation to blobs, export endpoints that
     respect permissions.
-11. **Refresh-token hygiene**: scheduled deletion of expired tokens and a maximum active sessions
-    policy.
+11. **Refresh-token hygiene**: scheduled deletion of expired tokens is implemented; still missing
+    is a maximum-active-sessions policy and administrator session revocation.
 
 ## Threat model highlights (import path)
 

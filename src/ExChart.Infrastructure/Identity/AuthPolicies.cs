@@ -14,6 +14,8 @@ public static class AuthPolicies
 
     public const string OrganizationManage = "organization:manage";
 
+    public const string DashboardManage = "dashboard:manage";
+
     public static readonly string[] Readers =
     [
         nameof(OrganizationRole.Owner),
@@ -30,6 +32,16 @@ public static class AuthPolicies
         nameof(OrganizationRole.Administrator),
         nameof(OrganizationRole.DataAdministrator),
         nameof(OrganizationRole.Analyst),
+    ];
+
+    /// <summary>Roles that may edit, publish and restore dashboards.</summary>
+    public static readonly string[] DashboardEditors =
+    [
+        nameof(OrganizationRole.Owner),
+        nameof(OrganizationRole.Administrator),
+        nameof(OrganizationRole.DataAdministrator),
+        nameof(OrganizationRole.Analyst),
+        nameof(OrganizationRole.DashboardEditor),
     ];
 
     public static readonly string[] Administrators =

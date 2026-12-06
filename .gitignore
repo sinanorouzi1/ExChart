@@ -25,3 +25,7 @@ data/
 .devpg/
 *.tmp
 .DS_Store
+
+## Runtime logs
+*.log
+*.tsbuildinfo

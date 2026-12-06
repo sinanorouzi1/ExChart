@@ -13,6 +13,7 @@ internal sealed class DashboardConfiguration : IEntityTypeConfiguration<Dashboar
         builder.Property(d => d.Title).HasMaxLength(200).IsRequired();
         builder.Property(d => d.Subtitle).HasMaxLength(1000).IsRequired();
         builder.Property(d => d.PrimaryTemporalDimensionKey).HasMaxLength(200);
+        builder.Property(d => d.VersionNumber).HasDefaultValue(1);
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.HasMany(d => d.Sections)
             .WithOne()
@@ -26,7 +27,23 @@ internal sealed class DashboardConfiguration : IEntityTypeConfiguration<Dashboar
             .WithOne()
             .HasForeignKey(i => i.DashboardId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(d => d.Revisions)
+            .WithOne()
+            .HasForeignKey(r => r.DashboardId)
+            .OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(d => new { d.OrganizationId, d.CreatedAt });
+    }
+}
+
+internal sealed class DashboardRevisionConfiguration : IEntityTypeConfiguration<DashboardRevision>
+{
+    public void Configure(EntityTypeBuilder<DashboardRevision> builder)
+    {
+        builder.ToTable("dashboard_revisions");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Snapshot).HasColumnType("jsonb").IsRequired();
+        builder.HasIndex(r => new { r.DashboardId, r.VersionNumber }).IsUnique();
+        builder.HasIndex(r => r.OrganizationId);
     }
 }
 
@@ -60,6 +77,10 @@ internal sealed class DashboardWidgetConfiguration : IEntityTypeConfiguration<Da
             .WithOne(m => m.Widget)
             .HasForeignKey(m => m.WidgetId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(w => w.Values)
+            .WithOne()
+            .HasForeignKey(v => v.WidgetId)
+            .OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(w => new { w.DashboardSectionId, w.Ordinal }).IsUnique();
     }
 }
@@ -71,6 +92,20 @@ internal sealed class WidgetMetricConfiguration : IEntityTypeConfiguration<Widge
         builder.ToTable("widget_metrics");
         builder.HasKey(m => new { m.WidgetId, m.MetricKey });
         builder.Property(m => m.MetricKey).HasMaxLength(200);
+    }
+}
+
+internal sealed class WidgetDataPointConfiguration : IEntityTypeConfiguration<WidgetDataPointEntity>
+{
+    public void Configure(EntityTypeBuilder<WidgetDataPointEntity> builder)
+    {
+        builder.ToTable("dashboard_widget_values");
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.MetricKey).HasMaxLength(200).IsRequired();
+        builder.Property(v => v.DimensionValue).HasMaxLength(200);
+        builder.Property(v => v.Value).HasPrecision(19, 4);
+        builder.HasIndex(v => new { v.WidgetId, v.Ordinal }).IsUnique();
+        builder.HasIndex(v => v.OrganizationId);
     }
 }
 

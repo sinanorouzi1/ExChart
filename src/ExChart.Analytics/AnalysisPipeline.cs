@@ -16,6 +16,7 @@ public sealed record AnalysisResult(
     DatasetProfile Profile,
     SemanticModel SemanticModel,
     DashboardPlan Dashboard,
+    IReadOnlyList<WidgetSeries> WidgetSeries,
     IReadOnlyList<string> Warnings,
     DateTimeOffset GeneratedAt);
 
@@ -53,6 +54,7 @@ public sealed class AnalysisPipeline
         var profile = DatasetProfiler.Profile(dataset);
         var semanticModel = SemanticModelBuilder.Build(dataset, profile);
         var dashboard = DashboardPlanner.Plan(dataset, profile, semanticModel);
+        var widgetSeries = WidgetSeriesBuilder.Build(dataset, profile, semanticModel, dashboard);
 
         if (dataset.RowCount == 0 && !warnings.Any(w => w.Contains("no data rows", StringComparison.Ordinal)))
         {
@@ -66,6 +68,7 @@ public sealed class AnalysisPipeline
             profile,
             semanticModel,
             dashboard,
+            widgetSeries,
             warnings,
             DateTimeOffset.UtcNow);
     }

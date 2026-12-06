@@ -24,6 +24,8 @@ public sealed class ExChartDbContext(DbContextOptions<ExChartDbContext> options,
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<IdentityToken> IdentityTokens => Set<IdentityToken>();
+
     public DbSet<Dataset> Datasets => Set<Dataset>();
 
     public DbSet<DatasetVersion> DatasetVersions => Set<DatasetVersion>();
@@ -43,6 +45,10 @@ public sealed class ExChartDbContext(DbContextOptions<ExChartDbContext> options,
     public DbSet<DashboardSectionEntity> DashboardSections => Set<DashboardSectionEntity>();
 
     public DbSet<DashboardWidgetEntity> DashboardWidgets => Set<DashboardWidgetEntity>();
+
+    public DbSet<WidgetDataPointEntity> DashboardWidgetValues => Set<WidgetDataPointEntity>();
+
+    public DbSet<DashboardRevision> DashboardRevisions => Set<DashboardRevision>();
 
     public DbSet<WidgetMetric> WidgetMetrics => Set<WidgetMetric>();
 

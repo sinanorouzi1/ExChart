@@ -15,6 +15,24 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.DisplayName).HasMaxLength(200).IsRequired();
         builder.Property(u => u.PasswordHash).HasMaxLength(1000).IsRequired();
         builder.HasIndex(u => u.NormalizedEmail).IsUnique();
+        builder.Property(u => u.EmailVerifiedAt);
+    }
+}
+
+internal sealed class IdentityTokenConfiguration : IEntityTypeConfiguration<IdentityToken>
+{
+    public void Configure(EntityTypeBuilder<IdentityToken> builder)
+    {
+        builder.ToTable("identity_tokens");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Purpose).HasConversion<string>().HasMaxLength(40).IsRequired();
+        builder.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+        builder.HasIndex(t => t.TokenHash).IsUnique();
+        builder.HasIndex(t => new { t.UserId, t.Purpose });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

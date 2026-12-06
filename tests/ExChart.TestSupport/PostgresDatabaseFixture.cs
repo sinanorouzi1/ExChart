@@ -17,6 +17,9 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
         Environment.GetEnvironmentVariable("EXCHART_TEST_POSTGRES")
         ?? "Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres";
 
+    /// <summary>Non-owner, non-superuser role used to prove RLS policies actually apply.</summary>
+    public const string ApplicationRole = "exchart_rls_app";
+
     private string _databaseName = string.Empty;
 
     public DbContextOptions<ExChartDbContext> Options { get; private set; } = null!;
@@ -44,6 +47,30 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
         await using var db = CreateContext(Guid.Empty);
         await db.Database.MigrateAsync();
+
+        await ProvisionApplicationRoleAsync();
+    }
+
+    /// <summary>
+    /// Creates the role an application deployment would use (no superuser, no table ownership) and
+    /// grants it data access, so tests can SET ROLE and observe the row-level security policies.
+    /// </summary>
+    private async Task ProvisionApplicationRoleAsync()
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ApplicationRole}') THEN
+                    CREATE ROLE {ApplicationRole} NOLOGIN;
+                END IF;
+            END $$;
+            GRANT USAGE ON SCHEMA public TO {ApplicationRole};
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {ApplicationRole};
+            """;
+        await command.ExecuteNonQueryAsync();
     }
 
     public async Task DisposeAsync()

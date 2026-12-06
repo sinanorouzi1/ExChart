@@ -425,6 +425,14 @@ public sealed class AuthService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> IsEmailVerifiedAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        await db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.EmailVerifiedAt != null)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<MembershipInfo>> ListMembershipsAsync(
         Guid userId,
         CancellationToken cancellationToken = default)

@@ -22,6 +22,9 @@ public sealed class User
 
     public DateTimeOffset PasswordChangedAt { get; set; }
 
+    /// <summary>Set when the address is confirmed through a single-use token.</summary>
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public List<OrganizationMember> Memberships { get; set; } = [];
@@ -106,6 +109,36 @@ public sealed class RefreshToken
     public DateTimeOffset? RevokedAt { get; set; }
 
     public Guid? ReplacedByTokenId { get; set; }
+}
+
+public enum IdentityTokenPurpose
+{
+    EmailVerification = 0,
+    PasswordReset = 1,
+}
+
+/// <summary>
+/// A single-use, hashed token for email verification or password reset. Tokens are deliberately
+/// not tenant-scoped: both flows start before an organisation is resolved.
+/// </summary>
+public sealed class IdentityToken
+{
+    public Guid Id { get; set; }
+
+    public Guid UserId { get; set; }
+
+    public IdentityTokenPurpose Purpose { get; set; }
+
+    /// <summary>Base64 SHA-256 of the opaque token. The plaintext is only ever sent to the user.</summary>
+    public string TokenHash { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? ConsumedAt { get; set; }
+
+    public bool IsUsable(DateTimeOffset now) => ConsumedAt is null && ExpiresAt > now;
 }
 
 public enum OrganizationRole

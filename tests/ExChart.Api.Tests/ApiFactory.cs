@@ -1,5 +1,8 @@
+using ExChart.Infrastructure.Identity;
 using ExChart.TestSupport;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Xunit;
@@ -11,11 +14,15 @@ public sealed class ApiFactory(PostgresDatabaseFixture database) : WebApplicatio
     public const string SigningKey =
         "exchart-tests-signing-key-0123456789-abcdefghijklmnopqrstuvwxyz";
 
+    public CapturingEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment("Testing");
+        builder.ConfigureTestServices(services =>
+            services.AddSingleton<IEmailSender>(Emails));
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {

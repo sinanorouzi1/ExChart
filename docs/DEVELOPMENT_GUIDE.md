@@ -4,6 +4,7 @@
 
 - .NET 9 SDK (the repository targets `net9.0` via `Directory.Build.props`).
 - PostgreSQL 16 for persistence work and for the persistence tests.
+- Node.js 20+ for the Next.js web application in `web/`.
 - Optional: Docker for the future PostgreSQL/MinIO topology (not required today).
 
 ## Commands
@@ -26,6 +27,13 @@ export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
 export Auth__SigningKey='at-least-32-characters-for-local-development'
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 
+# web app: proxies /api to EXCHART_API_URL (default http://127.0.0.1:5099)
+cd web
+npm install
+npm run dev          # http://localhost:3000
+npm run typecheck
+npm run build
+
 # add a migration after changing the model
 dotnet ef migrations add <Name> --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
 dotnet ef migrations has-pending-model-changes --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
@@ -39,6 +47,7 @@ dotnet ef migrations has-pending-model-changes --project src/ExChart.Infrastruct
 | `src/ExChart.Analytics` | Pure stages; may read Excel packages; no persistence, no HTTP. |
 | `src/ExChart.Infrastructure` | EF Core/PostgreSQL, tenancy, repositories and import persistence. Must not contain analytical rules. |
 | `src/ExChart.Api` | Transport and composition only; no analytical logic. |
+| `web/` | Next.js app; talks to the API only through `/api` (rewritten to the API origin). |
 | `tests/...` | Behavioural tests over real inputs. |
 
 Dependencies point inward: Api -> Analytics -> Domain. Never reference Api from Analytics.
@@ -63,6 +72,10 @@ Dependencies point inward: Api -> Analytics -> Domain. Never reference Api from 
   repositories or the import service.
 - Writes must pass `EnsureOwnedByCurrentTenant`; never construct a row for another organisation.
 - Add a cross-tenant test in `tests/ExChart.Persistence.Tests` for every new tenant-owned table.
+- Every table with `organization_id` must be added to `TenantTables` in the RLS migration so it
+  gets the `tenant_isolation` policy. Identity bootstrap tables are the only documented exception.
+- The interceptor publishes `app.organization_id` before every command. Do not query tenant tables
+  from a context whose tenant cannot be resolved and expect rows.
 - GUID keys are application-generated; keep `ValueGeneratedNever` so new children of an existing
   aggregate are inserted, not updated.
 
@@ -108,6 +121,13 @@ dataset looks wrong, start from those fields rather than instrumenting parsers.
 
 - In-memory execution caps at 250,000 rows.
 - Persistence is synchronous inside the request path; the worker and checkpoints are not built.
-- Row-Level Security is not enabled; tenant isolation is application-level with tests.
-- Authentication has no email verification, password reset, MFA, invitations or audit log.
-- No frontend; the API contract is the integration point.
+- RLS covers tenant data (17 tables) but not the identity bootstrap tables, and is bypassed when the
+  application connects as a superuser or table owner; deployments need a dedicated role.
+- `IEmailSender` only logs messages; no transactional provider is configured, and verification is
+  not required to sign in.
+- Authentication has no MFA or audit log.
+- Dashboard widget values are frozen per version; filters are not executed and row-level facts are
+  not stored.
+- The web app stores tokens in `localStorage`; cookie-based sessions with CSRF protection are
+  required before production hosting.
+- The web UI has not been through a browser-based visual or accessibility review.

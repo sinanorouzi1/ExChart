@@ -18,6 +18,12 @@ public sealed record SwitchOrganizationRequest(Guid OrganizationId);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
+public sealed record VerifyEmailRequest(string Token);
+
+public sealed record RequestPasswordResetRequest(string Email);
+
+public sealed record ResetPasswordRequest(string Token, string NewPassword);
+
 public sealed record CreateOrganizationRequest(string Name, string? Slug);
 
 public sealed record UserResponse(Guid Id, string Email, string DisplayName);
@@ -146,7 +152,9 @@ public sealed record DashboardSummaryResponse(
     string Title,
     string Subtitle,
     string Status,
-    DateTimeOffset CreatedAt)
+    int VersionNumber,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? PublishedAt)
 {
     public static DashboardSummaryResponse From(Dashboard dashboard) => new(
         dashboard.Id,
@@ -154,8 +162,16 @@ public sealed record DashboardSummaryResponse(
         dashboard.Title,
         dashboard.Subtitle,
         dashboard.Status.ToString(),
-        dashboard.CreatedAt);
+        dashboard.VersionNumber,
+        dashboard.CreatedAt,
+        dashboard.PublishedAt);
 }
+
+public sealed record DashboardRevisionResponse(
+    int VersionNumber,
+    bool IsPublished,
+    Guid CreatedByUserId,
+    DateTimeOffset CreatedAt);
 
 public sealed record DashboardResponse(
     Guid Id,
@@ -164,8 +180,12 @@ public sealed record DashboardResponse(
     string Subtitle,
     string? PrimaryTemporalDimensionKey,
     string Status,
+    int VersionNumber,
     Guid CreatedByUserId,
     DateTimeOffset CreatedAt,
+    DateTimeOffset? UpdatedAt,
+    DateTimeOffset? PublishedAt,
+    Guid? PublishedByUserId,
     IReadOnlyList<DashboardSectionResponse> Sections,
     IReadOnlyList<DashboardFilterResponse> Filters,
     IReadOnlyList<DashboardInsightResponse> Insights)
@@ -177,8 +197,12 @@ public sealed record DashboardResponse(
         dashboard.Subtitle,
         dashboard.PrimaryTemporalDimensionKey,
         dashboard.Status.ToString(),
+        dashboard.VersionNumber,
         dashboard.CreatedByUserId,
         dashboard.CreatedAt,
+        dashboard.UpdatedAt,
+        dashboard.PublishedAt,
+        dashboard.PublishedByUserId,
         dashboard.Sections
             .OrderBy(s => s.Ordinal)
             .Select(DashboardSectionResponse.From)
@@ -218,7 +242,8 @@ public sealed record DashboardWidgetResponse(
     string Kind,
     string? DimensionKey,
     string Rationale,
-    IReadOnlyList<string> MetricKeys)
+    IReadOnlyList<string> MetricKeys,
+    IReadOnlyList<DashboardWidgetValueResponse> Values)
 {
     public static DashboardWidgetResponse From(DashboardWidgetEntity widget) => new(
         widget.Id,
@@ -230,7 +255,26 @@ public sealed record DashboardWidgetResponse(
         widget.Metrics
             .OrderBy(m => m.Ordinal)
             .Select(m => m.MetricKey)
+            .ToList(),
+        widget.Values
+            .OrderBy(v => v.Ordinal)
+            .Select(DashboardWidgetValueResponse.From)
             .ToList());
+}
+
+public sealed record DashboardWidgetValueResponse(
+    string MetricKey,
+    string? DimensionValue,
+    DateTimeOffset? PeriodStart,
+    decimal Value,
+    long RecordCount)
+{
+    public static DashboardWidgetValueResponse From(WidgetDataPointEntity point) => new(
+        point.MetricKey,
+        point.DimensionValue,
+        point.PeriodStart,
+        point.Value,
+        point.RecordCount);
 }
 
 public sealed record DashboardFilterResponse(

@@ -1,4 +1,5 @@
 using ExChart.Analytics.Ingestion;
+using ExChart.Infrastructure.Dashboards;
 using ExChart.Infrastructure.Identity;
 using ExChart.Infrastructure.Importing;
 using ExChart.Infrastructure.Tenancy;
@@ -25,6 +26,8 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         var (status, code, detail) = exception switch
         {
             AuthException auth => (auth.StatusCode, auth.Code, auth.Message),
+            DashboardOperationException dashboard => (
+                dashboard.StatusCode, dashboard.Code, dashboard.Message),
             TenantNotResolvedException => (
                 StatusCodes.Status403Forbidden,
                 "tenant_unresolved",

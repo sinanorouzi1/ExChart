@@ -1,4 +1,5 @@
 using ExChart.Analytics;
+using ExChart.Analytics.Analytics;
 using ExChart.Domain.Dashboards;
 using ExChart.Domain.Persistence;
 
@@ -140,6 +141,7 @@ internal static class AnalysisPersistenceMapper
 
     public static Dashboard MapDashboard(
         DashboardPlan plan,
+        IReadOnlyList<WidgetSeries> widgetSeries,
         Guid organizationId,
         Guid datasetVersionId,
         Guid createdByUserId,
@@ -156,6 +158,9 @@ internal static class AnalysisPersistenceMapper
             Status = DashboardStatus.Draft,
             CreatedByUserId = createdByUserId,
             CreatedAt = now,
+            VersionNumber = 1,
+            UpdatedAt = now,
+            UpdatedByUserId = createdByUserId,
         };
 
         var sectionOrdinal = 0;
@@ -196,6 +201,27 @@ internal static class AnalysisPersistenceMapper
                         MetricKey = metricId,
                         Ordinal = metricOrdinal++,
                     });
+                }
+
+                var series = widgetSeries.FirstOrDefault(s => s.WidgetId == widget.Id);
+                if (series is not null)
+                {
+                    var valueOrdinal = 0;
+                    foreach (var point in series.Points)
+                    {
+                        mappedWidget.Values.Add(new WidgetDataPointEntity
+                        {
+                            Id = Guid.CreateVersion7(),
+                            OrganizationId = organizationId,
+                            WidgetId = mappedWidget.Id,
+                            MetricKey = point.MetricKey,
+                            DimensionValue = point.DimensionValue,
+                            PeriodStart = point.PeriodStart,
+                            Value = point.Value,
+                            RecordCount = point.RecordCount,
+                            Ordinal = valueOrdinal++,
+                        });
+                    }
                 }
 
                 mappedSection.Widgets.Add(mappedWidget);

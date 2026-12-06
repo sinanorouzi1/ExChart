@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using ExChart.Api.Contracts;
+using ExChart.Infrastructure.Dashboards;
 using ExChart.Infrastructure.Identity;
 using ExChart.Infrastructure.Importing;
 using Microsoft.AspNetCore.RateLimiting;
 using ExChart.Infrastructure.Repositories;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ExChart.Api.Endpoints;
 
@@ -65,6 +67,84 @@ public static class DataEndpoints
                     statusCode: StatusCodes.Status404NotFound)
                 : Results.Ok(DashboardResponse.From(dashboard));
         });
+
+        data.MapPatch("/dashboards/{id:guid}", async (
+            Guid id,
+            DashboardUpdateRequest request,
+            ClaimsPrincipal user,
+            DashboardStudioService studio,
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            await studio.UpdateAsync(id, CurrentUser.RequireUserId(user), request, cancellationToken);
+            var updated = await dashboards.FindAsync(id, cancellationToken);
+            return updated is null
+                ? Results.NotFound()
+                : Results.Ok(DashboardResponse.From(updated));
+        }).RequireAuthorization(AuthPolicies.DashboardManage);
+
+        data.MapPost("/dashboards/{id:guid}/publish", async (
+            Guid id,
+            ClaimsPrincipal user,
+            DashboardStudioService studio,
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            await studio.PublishAsync(id, CurrentUser.RequireUserId(user), cancellationToken);
+            var updated = await dashboards.FindAsync(id, cancellationToken);
+            return updated is null
+                ? Results.NotFound()
+                : Results.Ok(DashboardResponse.From(updated));
+        }).RequireAuthorization(AuthPolicies.DashboardManage);
+
+        data.MapPost("/dashboards/{id:guid}/unpublish", async (
+            Guid id,
+            ClaimsPrincipal user,
+            DashboardStudioService studio,
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            await studio.UnpublishAsync(id, CurrentUser.RequireUserId(user), cancellationToken);
+            var updated = await dashboards.FindAsync(id, cancellationToken);
+            return updated is null
+                ? Results.NotFound()
+                : Results.Ok(DashboardResponse.From(updated));
+        }).RequireAuthorization(AuthPolicies.DashboardManage);
+
+        data.MapGet("/dashboards/{id:guid}/revisions", async (
+            Guid id,
+            DashboardStudioService studio,
+            CancellationToken cancellationToken) =>
+        {
+            var revisions = await studio.ListRevisionsAsync(id, cancellationToken);
+            return Results.Ok(revisions.Select(r => new DashboardRevisionResponse(
+                r.VersionNumber, r.IsPublished, r.CreatedByUserId, r.CreatedAt)));
+        });
+
+        data.MapGet("/dashboards/{id:guid}/revisions/{version:int}", async (
+            Guid id,
+            int version,
+            DashboardStudioService studio,
+            CancellationToken cancellationToken) =>
+        {
+            var snapshot = await studio.GetRevisionSnapshotAsync(id, version, cancellationToken);
+            return Results.Content(snapshot, "application/json");
+        });
+
+        data.MapPost("/dashboards/{id:guid}/revisions/{version:int}/restore", async (
+            Guid id,
+            int version,
+            ClaimsPrincipal user,
+            DashboardStudioService studio,
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            await studio.RestoreAsync(id, version, CurrentUser.RequireUserId(user), cancellationToken);
+            var updated = await dashboards.FindAsync(id, cancellationToken);
+            return updated is null
+                ? Results.NotFound()
+                : Results.Ok(DashboardResponse.From(updated));
+        }).RequireAuthorization(AuthPolicies.DashboardManage);
 
         data.MapGet("/imports", async (
             int? take,

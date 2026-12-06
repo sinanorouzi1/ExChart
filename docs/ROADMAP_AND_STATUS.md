@@ -1,21 +1,21 @@
 # Roadmap and status
 
-Last updated for the authentication/tenancy delivery (2026-12-06). Status is factual: implemented
-means code exists, builds and is covered by passing tests. Nothing in progress is described as
-complete. `docs/STATUS.md` is the short living summary.
+Last updated for the account-lifecycle, RLS, dashboard-studio and web-app delivery (2026-12-06).
+Status is factual: implemented means code exists, builds and is covered by passing tests. Nothing in
+progress is described as complete. `docs/STATUS.md` is the short living summary.
 
 ## Milestone ledger
 
 | Milestone | State | Notes |
 | --- | --- | --- |
 | 1. Architecture and foundation | **partial** | solution structure, strict build settings, domain model, architecture documents, ADRs, target DB design, design-system specification. Missing: PostgreSQL, Docker, CI pipeline file, design tokens in code. |
-| 2. Identity and organisation | **partial** | password auth, JWT access tokens, rotating refresh sessions with reuse detection, lockout, organisation create/list/switch, principal-based tenant resolution and role policies are implemented and tested. Missing: email verification, password reset, invitations, member role management, MFA, audit log. |
+| 2. Identity and organisation | **partial** | password auth, JWT access tokens, rotating refresh sessions with reuse detection, lockout, organisation create/list/switch, principal-based tenant resolution, role policies, email verification, password reset, invitations, member role management, rate limiting and refresh-token cleanup are implemented and tested. Missing: MFA, audit log, a configured email provider. |
 | 3. Licensing | not started | Ed25519 design documented |
 | 4. Data ingestion | **partial** | CSV/XLSX/XLS parsing, header/range detection, type inference, multi-sheet selection, error handling, transactional persistence with versioning and idempotency, authenticated HTTP upload. Missing: object storage, async worker, checkpoints, retries, cancellation, preview UI. |
 | 5. Data intelligence | **partial** | profiling, quality scoring, semantic types, metric/dimension detection, persisted profiles and semantic models. Missing: relationship discovery, transformation engine. |
-| 6. Analytics | **partial** | aggregation engine, derived metrics, dashboard planning, visualisation choice, grounded insights, persisted dashboard drafts. Missing: chart option generation, anomaly detection, forecasting, DuckDB execution. |
-| 7. Frontend product | not started | no web app; design system is specified only |
-| 8. Dashboard studio | not started | |
+| 6. Analytics | **partial** | aggregation engine, derived metrics, dashboard planning, visualisation choice, grounded insights, persisted dashboard drafts and computed widget values (KPI, category and monthly series). Missing: interactive filter execution, anomaly detection, forecasting, DuckDB execution. |
+| 7. Frontend product | **partial** | Next.js 15 app with register/login, email verification, password reset, dashboard list and viewer (SVG KPI/bar/line/donut/table), imports, dataset detail and team administration. Missing: visual review in a browser, i18n, accessibility audit. |
+| 8. Dashboard studio | **partial** | presentation editing, publish/unpublish, immutable JSONB snapshots, revision listing, snapshot retrieval and restore. Missing: widget reordering/adding, layout control, chart-type switching. |
 | 9. AI capabilities | not started | architecture decision documented (allowlisted operations) |
 | 10. Reporting and collaboration | not started | |
 | 11. Enterprise administration | not started | health endpoint only |
@@ -23,31 +23,39 @@ complete. `docs/STATUS.md` is the short living summary.
 
 ## Completed and verified in this delivery
 
-- 67 tests pass: 35 across ingestion, inference, profiling, quality, semantics, aggregation,
-  planning, insights and statistics; 12 across PostgreSQL persistence and cross-tenant isolation;
-  20 across HTTP authentication, tenancy, imports and password hashing.
-- `POST /api/v1/imports/analyze` was exercised end to end against `samples/sales-sample.csv`; it
-  returned 12 rows, detected date/currency/identifier columns, derived Revenue, Cost, Profit and
-  Profit Margin, built five supported sections, and produced five grounded insights.
-- Quality methodology and every omission are returned to the caller rather than hidden.
-- Two EF Core migrations create 18 tables on PostgreSQL 16; applying them, importing a workbook,
-  and the isolation suite were verified against a live server. Dataset versions, columns, metrics,
-  dimensions, quality issues, dashboards and import jobs persist in one transaction, with failed
-  imports recorded as failed and idempotency keys honoured.
-- Registration issues a session; authenticated `POST /api/v1/imports` persisted a dataset and a
-  5-section dashboard, `GET /datasets/{id}` and `GET /dashboards/{id}` returned them, and anonymous
-  access returned 401 in a live run.
-- Refresh tokens are stored hashed and rotate; replaying a rotated token revokes the session.
-  Tenant membership is re-checked from the database on every authenticated request.
+- **80 tests pass**: 35 across ingestion, inference, profiling, quality, semantics, aggregation,
+  planning, insights and statistics; 13 across persistence, cross-tenant isolation and RLS; 32
+  across HTTP authentication, account lifecycle, tenancy, imports, dashboard studio and hashing.
+- Four EF Core migrations create 22 application tables on PostgreSQL 16. Dataset versions, columns,
+  metrics, dimensions, quality issues, dashboards, computed widget values and import jobs persist in
+  one transaction, with failed imports recorded as failed and idempotency keys honoured.
+- Row-Level Security is enabled and forced on 17 tenant tables. The test switches to a non-owner,
+  non-superuser role and asserts zero rows without a tenant setting, only the active organisation's
+  rows with it, and a rejected cross-tenant insert.
+- Email verification and password reset issue hashed single-use tokens; reset revokes every session.
+  A test captures the logged message and follows the link.
+- Dashboard editing, publishing and restoring record snapshots; a test asserts version numbers,
+  published flags, snapshot content and restore semantics, and that viewers receive 403.
+- Widget values are computed at import from the real rows: a test asserts that the KPI total equals
+  the sum of its category breakdown for the same metric.
+- A live run through the web proxy registered a user, imported `samples/sales-sample.csv`, loaded a
+  5-section/10-widget dashboard carrying 28 computed values, edited it to v2, published it to v3,
+  and listed both revisions.
+- The Next.js application passes `npm run typecheck` and `npm run build` (9 routes).
 
 ## Deliberate limitations
 
 - The engine is synchronous and in-memory, limited to 250,000 rows; imports run inside the request
   path rather than a worker.
-- Authentication lacks email verification, password reset, invitations, member administration,
-  MFA and audit logging. Rate limiting is limited to per-account lockout.
-- Tenant isolation is enforced by query filters, repositories and per-request membership checks, not
-  yet by Row-Level Security. The stateless `/imports/analyze` endpoint remains anonymous.
+- Authentication lacks MFA and audit logging. Email verification is advisory and the default email
+  sender only writes the message to the log.
+- Tenant isolation is enforced by query filters, repositories, per-request membership checks and RLS
+  on tenant data. `users`, `organizations`, `organization_members` and `refresh_tokens` remain
+  application-guarded because sign-in must read memberships before a tenant exists; RLS is bypassed
+  when the application connects as a superuser or table owner. The stateless `/imports/analyze`
+  endpoint remains anonymous.
+- Dashboard widget values are computed once per immutable version; filters are declarative and not
+  executed, and row-level facts are not stored.
 - Anomaly detection, forecasting, geographic maps, reporting and AI are not implemented; the
   dashboard plan states the anomaly omission explicitly rather than faking a section.
 - `.xls` support is implemented via ExcelDataReader but has no test fixture.
@@ -65,20 +73,20 @@ hypothetical behavior.
 
 ## Recommended next milestone
 
-**Isolation hardening, account lifecycle and the first web surface**, in this order:
+**Delivering email, background processing and interactive analytics**, in this order:
 
-1. Row-Level Security policies plus a per-transaction connection interceptor, with tests that
-   connect directly and assert zero rows without a tenant setting.
-2. Member administration: invitations, role changes and removal guarded by `OrganizationManage`,
-   with a last-owner invariant and denial tests.
-3. Account lifecycle: email verification, password reset, MFA, session revocation on password
-   change, rate limiting on login/refresh/import and refresh-token cleanup.
-4. Background import worker with object storage, checkpoints, retry and cancellation.
-5. Next.js web app: register/login, import, dataset summary and generated dashboard view.
-6. Dashboard lifecycle (versioning, publishing, editing) and visualisation option generation.
+1. Implement `IEmailSender` against a transactional provider and make verified email a login
+   precondition behind a configuration setting.
+2. MFA (TOTP + recovery codes) and an append-only audit log for authentication and permission
+   events.
+3. Background import worker with object storage, checkpoints, retry, cancellation and progress.
+4. Persist row-level facts and execute widget filters/date ranges server-side, then let the studio
+   reorder and add widgets.
+5. Extend RLS with a user-scoped policy for membership tables and ship a dedicated database role.
+6. Reporting/export, AI assistant, licensing and collaboration.
 
-This order closes the database-level isolation gap and account-recovery hole before exposing the
-API to real users, then turns the existing endpoints into a usable product.
+Email and the worker are the two gaps that block real users: without a provider nobody can verify
+an address or recover an account, and without a worker large imports stay inside the request.
 
 ## Principal risks
 

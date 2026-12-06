@@ -16,6 +16,7 @@ public static class AuthEndpoints
         auth.MapPost("/register", async (
             RegisterRequest request,
             AuthService authService,
+            AccountLifecycleService lifecycle,
             CancellationToken cancellationToken) =>
         {
             var session = await authService.RegisterAsync(
@@ -25,6 +26,8 @@ public static class AuthEndpoints
                 request.OrganizationName,
                 request.OrganizationSlug,
                 cancellationToken);
+
+            await lifecycle.SendEmailVerificationAsync(session.User.Id, cancellationToken);
 
             return Results.Created("/api/v1/auth/me", SessionResponse.From(session));
         }).AllowAnonymous();
@@ -57,7 +60,10 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).AllowAnonymous();
 
-        auth.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
+        auth.MapGet("/me", async (
+            ClaimsPrincipal user,
+            AuthService authService,
+            CancellationToken cancellationToken) => Results.Ok(new
         {
             id = CurrentUser.RequireUserId(user),
             email = user.FindFirst("email")?.Value,
@@ -65,7 +71,47 @@ public static class AuthEndpoints
             organizationId = user.FindFirst("org")?.Value,
             role = user.FindFirst("role")?.Value,
             sessionId = user.FindFirst("sid")?.Value,
+            emailVerified = await authService.IsEmailVerifiedAsync(
+                CurrentUser.RequireUserId(user), cancellationToken),
         })).RequireAuthorization();
+
+        auth.MapPost("/verify-email/request", async (
+            ClaimsPrincipal user,
+            AccountLifecycleService lifecycle,
+            CancellationToken cancellationToken) =>
+        {
+            await lifecycle.SendEmailVerificationAsync(
+                CurrentUser.RequireUserId(user), cancellationToken);
+            return Results.Accepted();
+        }).RequireAuthorization();
+
+        auth.MapPost("/verify-email/confirm", async (
+            VerifyEmailRequest request,
+            AccountLifecycleService lifecycle,
+            CancellationToken cancellationToken) =>
+        {
+            await lifecycle.VerifyEmailAsync(request.Token, cancellationToken);
+            return Results.NoContent();
+        }).AllowAnonymous();
+
+        auth.MapPost("/password-reset/request", async (
+            RequestPasswordResetRequest request,
+            AccountLifecycleService lifecycle,
+            CancellationToken cancellationToken) =>
+        {
+            await lifecycle.RequestPasswordResetAsync(request.Email, cancellationToken);
+            // Always the same response: the endpoint must not reveal whether an account exists.
+            return Results.Accepted();
+        }).AllowAnonymous();
+
+        auth.MapPost("/password-reset/confirm", async (
+            ResetPasswordRequest request,
+            AccountLifecycleService lifecycle,
+            CancellationToken cancellationToken) =>
+        {
+            await lifecycle.ResetPasswordAsync(request.Token, request.NewPassword, cancellationToken);
+            return Results.NoContent();
+        }).AllowAnonymous();
 
         auth.MapPost("/change-password", async (
             ChangePasswordRequest request,

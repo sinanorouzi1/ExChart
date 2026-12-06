@@ -1,7 +1,7 @@
 # Database design
 
 Status: **partially implemented.** Two migrations create the identity, organisation, dataset,
-import, dashboard and session tables below (18 tables). `InitialPersistence` covers the analytical
+import, dashboard, studio and session tables below (22 tables). `InitialPersistence` covers the analytical
 and tenant tables; `IdentitySessions` adds the user lockout/password columns and `refresh_tokens`.
 Tables for licensing, AI, reporting, collaboration, storage, relationships and saved analyses remain
 design only. Row-Level Security is **not enabled** yet: isolation is enforced by tenant query filters
@@ -13,7 +13,13 @@ isolation" for the remaining RLS work.
 `users`, `organizations`, `organization_members`, `refresh_tokens`, `datasets`, `dataset_versions`,
 `dataset_columns`, `column_top_values`, `quality_issues`, `metrics`, `dimensions`, `dashboards`,
 `dashboard_sections`, `dashboard_widgets`, `widget_metrics`, `dashboard_filters`,
-`dashboard_insights`, `import_jobs`.
+`dashboard_insights`, `import_jobs`, `dashboard_widget_values`, `dashboard_revisions`.
+`AccountLifecycleAndDashboardStudio` adds `identity_tokens` and the dashboard version columns.
+
+Every table carrying `organization_id` has Row-Level Security enabled and forced, with a
+`tenant_isolation` policy that compares the row to `current_setting('app.organization_id', true)`.
+`users`, `organizations`, `organization_members` and `refresh_tokens` are deliberately outside the
+policy set: sign-in must read memberships before a tenant is resolved.
 
 `users` stores only a versioned PBKDF2 hash, never a password; `failed_login_count` and
 `lockout_end` implement lockout. `refresh_tokens` stores the SHA-256 digest of the opaque token
