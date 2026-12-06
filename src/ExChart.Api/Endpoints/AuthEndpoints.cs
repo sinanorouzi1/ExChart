@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ExChart.Api.Contracts;
 using ExChart.Infrastructure.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ExChart.Api.Endpoints;
 
@@ -8,7 +9,9 @@ public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var auth = app.MapGroup("/api/v1/auth").WithTags("Authentication");
+        var auth = app.MapGroup("/api/v1/auth")
+            .WithTags("Authentication")
+            .RequireRateLimiting("auth");
 
         auth.MapPost("/register", async (
             RegisterRequest request,
@@ -63,6 +66,20 @@ public static class AuthEndpoints
             role = user.FindFirst("role")?.Value,
             sessionId = user.FindFirst("sid")?.Value,
         })).RequireAuthorization();
+
+        auth.MapPost("/change-password", async (
+            ChangePasswordRequest request,
+            ClaimsPrincipal user,
+            AuthService authService,
+            CancellationToken cancellationToken) =>
+        {
+            await authService.ChangePasswordAsync(
+                CurrentUser.RequireUserId(user),
+                request.CurrentPassword,
+                request.NewPassword,
+                cancellationToken);
+            return Results.NoContent();
+        }).RequireAuthorization();
 
         auth.MapPost("/switch-organization", async (
             SwitchOrganizationRequest request,

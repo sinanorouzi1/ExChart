@@ -48,3 +48,22 @@ internal sealed class OrganizationMemberConfiguration : IEntityTypeConfiguration
         builder.HasIndex(m => m.UserId);
     }
 }
+
+internal sealed class OrganizationInvitationConfiguration : IEntityTypeConfiguration<OrganizationInvitation>
+{
+    public void Configure(EntityTypeBuilder<OrganizationInvitation> builder)
+    {
+        builder.ToTable("organization_invitations");
+        builder.HasKey(i => i.Id);
+        builder.Property(i => i.Email).HasMaxLength(320).IsRequired();
+        builder.Property(i => i.NormalizedEmail).HasMaxLength(320).IsRequired();
+        builder.Property(i => i.Role).HasConversion<string>().HasMaxLength(40).IsRequired();
+        builder.Property(i => i.TokenHash).HasMaxLength(64).IsRequired();
+        builder.HasIndex(i => i.TokenHash).IsUnique();
+        builder.HasIndex(i => new { i.OrganizationId, i.NormalizedEmail });
+        builder.HasOne<Organization>()
+            .WithMany()
+            .HasForeignKey(i => i.OrganizationId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

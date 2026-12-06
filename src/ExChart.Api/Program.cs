@@ -8,6 +8,7 @@ using ExChart.Infrastructure;
 using ExChart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
@@ -85,6 +86,25 @@ if (persistenceEnabled)
         options.AddPolicy(AuthPolicies.OrganizationManage, policy =>
             policy.RequireClaim("role", AuthPolicies.Administrators));
     });
+
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddFixedWindowLimiter("auth", limiter =>
+        {
+            limiter.PermitLimit = 100;
+            limiter.Window = TimeSpan.FromMinutes(1);
+            limiter.QueueLimit = 0;
+            limiter.AutoReplenishment = true;
+        });
+        options.AddFixedWindowLimiter("import", limiter =>
+        {
+            limiter.PermitLimit = 200;
+            limiter.Window = TimeSpan.FromMinutes(1);
+            limiter.QueueLimit = 0;
+            limiter.AutoReplenishment = true;
+        });
+    });
 }
 else
 {
@@ -131,6 +151,7 @@ if (persistenceEnabled)
     app.UseAuthentication();
     app.UseMiddleware<TenantResolutionMiddleware>();
     app.UseAuthorization();
+    app.UseRateLimiter();
 }
 
 app.MapGet("/", () => Results.Text(
@@ -194,6 +215,7 @@ if (persistenceEnabled)
 {
     app.MapAuthEndpoints();
     app.MapDataEndpoints();
+    app.MapOrganizationEndpoints();
 }
 
 app.Run();

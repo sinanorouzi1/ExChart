@@ -23,7 +23,8 @@ shippable product, and nothing here should be deployed publicly.
 | Password authentication, JWT access tokens, rotating refresh tokens with reuse detection, lockout | Implemented, tested |
 | Tenant resolution from the validated token, per-request membership check, role policies | Implemented, tested |
 | HTTP endpoints for imports, datasets and dashboards (bearer token required) | Implemented, exercised live |
-| Email verification, password reset, invitations, MFA, Row-Level Security, audit log | **Not started** |
+| Email verification, password reset, MFA, Row-Level Security, audit log | **Not started** |
+| Member administration (list/add/change role/remove), invitations, password change, rate limiting, refresh-token cleanup | Implemented, tested |
 | DuckDB/Parquet analytical store, background import workers | **Not started** (in-memory engine today) |
 | Licensing, reporting, AI assistant, collaboration, admin UI | **Not started** |
 | Web application (Next.js, design system, dashboards, studio) | **Not started** |

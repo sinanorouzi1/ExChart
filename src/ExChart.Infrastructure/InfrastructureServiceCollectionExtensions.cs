@@ -7,6 +7,7 @@ using ExChart.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ExChart.Infrastructure;
 
@@ -68,6 +69,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<PasswordHasher>();
         services.AddSingleton<AccessTokenService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<OrganizationAdministrationService>();
+        services.AddHostedService<RefreshTokenCleanupService>();
 
         return services;
     }

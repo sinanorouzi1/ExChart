@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ExChart.Api.Contracts;
 using ExChart.Infrastructure.Identity;
 using ExChart.Infrastructure.Importing;
+using Microsoft.AspNetCore.RateLimiting;
 using ExChart.Infrastructure.Repositories;
 
 namespace ExChart.Api.Endpoints;
@@ -152,6 +153,7 @@ public static class DataEndpoints
                     result.ReusedExisting));
         })
             .RequireAuthorization(AuthPolicies.DataWrite)
+            .RequireRateLimiting("import")
             .DisableAntiforgery();
 
         return app;

@@ -378,6 +378,53 @@ public sealed class AuthService(
         return session;
     }
 
+    public async Task ChangePasswordAsync(
+        Guid userId,
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword))
+        {
+            throw new AuthException("password_invalid", "Both the current and new password are required.", 400);
+        }
+
+        if (newPassword.Length is < PasswordHasher.MinimumPasswordLength or > PasswordHasher.MaximumPasswordLength)
+        {
+            throw new AuthException(
+                "password_invalid",
+                $"The new password must be {PasswordHasher.MinimumPasswordLength}-{PasswordHasher.MaximumPasswordLength} characters.",
+                400);
+        }
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new AuthException("account_inactive", "This account is not active.", 401);
+
+        if (!user.IsActive)
+        {
+            throw new AuthException("account_inactive", "This account is not active.", 401);
+        }
+
+        if (!hasher.Verify(currentPassword, user.PasswordHash))
+        {
+            throw new AuthException("invalid_credentials", "The current password is incorrect.", 401);
+        }
+
+        user.PasswordHash = hasher.Hash(newPassword);
+        user.PasswordChangedAt = time.GetUtcNow();
+        user.FailedLoginCount = 0;
+        user.LockoutEnd = null;
+
+        // Revoke every refresh token belonging to the user so all other sessions end.
+        await db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(t => t.RevokedAt, time.GetUtcNow()),
+                cancellationToken);
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<MembershipInfo>> ListMembershipsAsync(
         Guid userId,
         CancellationToken cancellationToken = default)

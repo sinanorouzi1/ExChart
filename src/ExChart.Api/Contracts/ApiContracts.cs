@@ -16,6 +16,8 @@ public sealed record RefreshRequest(string RefreshToken);
 
 public sealed record SwitchOrganizationRequest(Guid OrganizationId);
 
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 public sealed record CreateOrganizationRequest(string Name, string? Slug);
 
 public sealed record UserResponse(Guid Id, string Email, string DisplayName);
