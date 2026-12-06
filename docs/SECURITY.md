@@ -2,10 +2,10 @@
 
 ## Current posture (important)
 
-The API has **no authentication or authorization**. It must not be exposed beyond localhost.
-Persistence exists, so tenant data can now be stored — but the tenant can only be established
-programmatically, not from a signed-in principal. This document separates what exists from what is
-mandatory before any deployment.
+The API now has password authentication, JWT access tokens, rotating refresh tokens and
+organisation-scoped authorisation. It still lacks email verification, password reset, MFA, rate
+limiting and Row-Level Security, so it must not be exposed beyond localhost. This document
+separates what exists from what is mandatory before any deployment.
 
 ## Implemented now
 
@@ -19,32 +19,48 @@ mandatory before any deployment.
 - **Deterministic strictness.** Nullable reference types, warnings-as-errors and reference
   assemblies keep the compile surface honest.
 
+- **Password storage.** PBKDF2-SHA256 with 210,000 iterations, a 16-byte random salt per password
+  and a versioned, self-describing hash format. Verification is constant-time. Unknown accounts are
+  verified against a dummy hash so response timing does not reveal existence.
+- **Account lockout.** Five consecutive failures lock the account for 15 minutes; successful login
+  resets the counter.
+- **Tokens.** 15-minute HMAC-SHA256 access tokens carrying user, organisation, role and session;
+  30-day opaque refresh tokens stored only as SHA-256 hashes; rotation on every refresh and
+  whole-session revocation when a rotated token is replayed. Logout revokes the session.
 - **Tenant scoping.** Every tenant-owned row carries `organization_id`; EF global query filters are
   parameterised per context; repositories reject writes for a different organisation; an unresolved
-  tenant matches no rows. `tests/ExChart.Persistence.Tests` proves read, write, dashboard, import-job
-  and unresolved-tenant isolation against a real PostgreSQL database. Row-Level Security is not yet
-  enabled.
+  tenant matches no rows. The tenant is read from the validated token's `org` claim and membership is
+  re-checked in the database on every authenticated request, so a removed member or forged claim is
+  rejected. `tests/ExChart.Persistence.Tests` and `tests/ExChart.Api.Tests` prove read, write,
+  dashboard, import-job, HTTP and unresolved-tenant isolation against a real database. Row-Level
+  Security is not yet enabled.
+- **Authorisation.** Read and import policies are evaluated from the token role claim; tests assert
+  that anonymous callers get 401 and viewers cannot import (403). There is no endpoint that accepts
+  an organisation id from the request body.
 
 ## Required before the first deployment (blocking)
 
-1. **Authentication**: password hashing with a memory-hard algorithm (Argon2id or PBKDF2 with
-   current guidance), email verification, refresh-token rotation with reuse detection, session
-   revocation, MFA, account lockout.
-2. **Authorization**: central permission policies, resource-level checks, no reliance on hidden UI.
-   Every endpoint declares a permission; tests assert denial without it.
-3. **Tenant isolation**: organisation resolved from the validated principal, not the request. Query
-   filters, scoped repositories and cross-tenant tests are implemented; Row-Level Security and
-   principal-based resolution remain required.
-4. **CSRF and cookies**: SameSite cookies, CSRF tokens for cookie-authenticated mutations,
-   `Secure`/`HttpOnly`/`__Host-` prefixes, strict CORS allowlists.
-5. **Secrets**: no secrets in source; per-environment secret store; encryption keys rotatable.
-6. **Rate limiting** per identity and per IP on auth and upload endpoints.
-7. **Audit logging** for authentication events, permission changes, exports, sharing and licence
+1. **Account lifecycle**: email verification, password reset, MFA, member invitations and role
+   management, and revocation of all sessions when a password changes.
+2. **Rate limiting** per identity and per IP on login, refresh and upload endpoints (lockout covers
+   only per-account password guessing).
+3. **Database-level isolation**: Row-Level Security on every tenant table with a per-transaction
+   connection interceptor and direct-SQL tests. Application filters are in place but are the only
+   enforcement today.
+4. **Authorization completeness**: member-management endpoints with a last-owner invariant; every
+   new endpoint must declare a policy and have a denial test.
+5. **CSRF and cookies**: if cookies are introduced for the web app, SameSite, CSRF tokens,
+   `Secure`/`HttpOnly`/`__Host-` prefixes and a strict CORS allowlist.
+6. **Secrets**: the signing key comes from the platform secret store, is at least 32 characters and
+   is rotated with an overlap window; no secrets in source or images.
+7. **Audit logging** for authentication events, permission changes, imports, exports and licence
    activation, with actor, tenant, target and timestamp.
 8. **Antivirus scanning** of uploads before parsing, or an explicit documented acceptance decision.
 9. **TLS** termination, HSTS, secure headers, and encrypted backups.
 10. **Data lifecycle**: retention settings, deletion propagation to blobs, export endpoints that
     respect permissions.
+11. **Refresh-token hygiene**: scheduled deletion of expired tokens and a maximum active sessions
+    policy.
 
 ## Threat model highlights (import path)
 

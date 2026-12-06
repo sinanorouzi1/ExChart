@@ -3,4 +3,7 @@
     <ProjectReference Include="..\ExChart.Analytics\ExChart.Analytics.csproj" />
     <ProjectReference Include="..\ExChart.Infrastructure\ExChart.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
 </Project>

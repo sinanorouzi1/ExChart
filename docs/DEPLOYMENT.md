@@ -18,13 +18,15 @@ dotnet ef database update --project src/ExChart.Infrastructure --startup-project
 
 # run the API (persistence is registered only when ConnectionStrings:Postgres is set)
 export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
+export Auth__SigningKey='replace-with-at-least-32-characters'
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 curl -F 'file=@samples/sales-sample.csv' http://127.0.0.1:5099/api/v1/imports/analyze
 ```
 
-The analysis endpoint does not require a database. Persistence is registered but not exposed over
-HTTP until authentication can establish a tenant and user. The API listens on the URL you pass;
-nothing binds publicly by default.
+The analysis endpoint does not require a database. Accounts, imports and dashboard reads require
+`ConnectionStrings__Postgres` and `Auth__SigningKey` (only in Development may the key be omitted,
+and then an ephemeral key is logged). The API listens on the URL you pass; nothing binds publicly by
+default.
 
 ## Target topology (design)
 
@@ -48,6 +50,10 @@ self-hosted install; the vendor-managed deployment runs the same images with per
 | Variable | Purpose |
 | --- | --- |
 | `ConnectionStrings__Postgres` | PostgreSQL connection (required for persistence) |
+| `Auth__SigningKey` | HMAC signing key, at least 32 characters (required outside Development) |
+| `Auth__Issuer`, `Auth__Audience` | token issuer and audience (defaults `exchart`, `exchart-api`) |
+| `Auth__AccessTokenMinutes`, `Auth__RefreshTokenDays` | token lifetimes (defaults 15 and 30) |
+| `Auth__MaxFailedLoginAttempts`, `Auth__LockoutMinutes` | lockout policy (defaults 5 and 15) |
 | `Storage__Endpoint`, `Storage__Bucket`, `Storage__AccessKey`, `Storage__SecretKey` | S3-compatible storage |
 | `Auth__Authority`, `Auth__Audience` | OIDC provider |
 | `License__PublicKey` | embedded vendor verification key (public only) |
@@ -71,8 +77,9 @@ licence key never appears in any deployment.
 | Item | State |
 | --- | --- |
 | Local build, tests, API run and upload | verified |
-| PostgreSQL 16 migration, import persistence, cross-tenant isolation | verified against a local server |
-| Public hosting of the API | not attempted (and unsafe: no authentication) |
+| PostgreSQL 16 migrations, import persistence, cross-tenant isolation | verified against a local server |
+| Register, token issuance, authenticated import, dataset/dashboard reads over HTTP | exercised live |
+| Public hosting of the API | not attempted (and unsafe: no email verification, MFA, rate limiting or RLS) |
 | Docker image build and Compose stack | not built |
 | Row-Level Security policies | not implemented |
 | Backup/restore rehearsal | not performed |

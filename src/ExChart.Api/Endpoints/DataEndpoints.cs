@@ -1,0 +1,159 @@
+using System.Security.Claims;
+using ExChart.Api.Contracts;
+using ExChart.Infrastructure.Identity;
+using ExChart.Infrastructure.Importing;
+using ExChart.Infrastructure.Repositories;
+
+namespace ExChart.Api.Endpoints;
+
+public static class DataEndpoints
+{
+    public static IEndpointRouteBuilder MapDataEndpoints(this IEndpointRouteBuilder app)
+    {
+        var data = app.MapGroup("/api/v1")
+            .WithTags("Data")
+            .RequireAuthorization(AuthPolicies.DataRead);
+
+        data.MapGet("/datasets", async (
+            IDatasetRepository datasets,
+            CancellationToken cancellationToken) =>
+        {
+            var items = await datasets.ListAsync(cancellationToken);
+            return Results.Ok(items.Select(d => new
+            {
+                d.Id,
+                d.Name,
+                d.SourceFileName,
+                d.CreatedAt,
+                d.UpdatedAt,
+            }));
+        });
+
+        data.MapGet("/datasets/{id:guid}", async (
+            Guid id,
+            IDatasetRepository datasets,
+            CancellationToken cancellationToken) =>
+        {
+            var dataset = await datasets.FindWithVersionsAsync(id, cancellationToken);
+            return dataset is null
+                ? Results.Problem(
+                    title: "Dataset not found",
+                    detail: $"Dataset '{id}' was not found in this organisation.",
+                    statusCode: StatusCodes.Status404NotFound)
+                : Results.Ok(DatasetResponse.From(dataset));
+        });
+
+        data.MapGet("/dashboards", async (
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            var items = await dashboards.ListAsync(cancellationToken);
+            return Results.Ok(items.Select(DashboardSummaryResponse.From));
+        });
+
+        data.MapGet("/dashboards/{id:guid}", async (
+            Guid id,
+            IDashboardRepository dashboards,
+            CancellationToken cancellationToken) =>
+        {
+            var dashboard = await dashboards.FindAsync(id, cancellationToken);
+            return dashboard is null
+                ? Results.Problem(
+                    title: "Dashboard not found",
+                    detail: $"Dashboard '{id}' was not found in this organisation.",
+                    statusCode: StatusCodes.Status404NotFound)
+                : Results.Ok(DashboardResponse.From(dashboard));
+        });
+
+        data.MapGet("/imports", async (
+            int? take,
+            IImportJobRepository imports,
+            CancellationToken cancellationToken) =>
+        {
+            var limit = Math.Clamp(take ?? 20, 1, 100);
+            var jobs = await imports.ListRecentAsync(limit, cancellationToken);
+            return Results.Ok(jobs.Select(ImportJobResponse.From));
+        });
+
+        data.MapGet("/imports/{id:guid}", async (
+            Guid id,
+            IImportJobRepository imports,
+            CancellationToken cancellationToken) =>
+        {
+            var job = await imports.FindAsync(id, cancellationToken);
+            return job is null
+                ? Results.Problem(
+                    title: "Import not found",
+                    detail: $"Import '{id}' was not found in this organisation.",
+                    statusCode: StatusCodes.Status404NotFound)
+                : Results.Ok(ImportJobResponse.From(job));
+        });
+
+        data.MapPost("/imports", async (
+            HttpRequest request,
+            ClaimsPrincipal user,
+            WorkbookImportService importService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!request.HasFormContentType)
+            {
+                return Results.Problem(
+                    title: "Multipart form required",
+                    detail: "Upload the workbook as multipart/form-data using the field name 'file'.",
+                    statusCode: StatusCodes.Status415UnsupportedMediaType);
+            }
+
+            var form = await request.ReadFormAsync(cancellationToken);
+            var file = form.Files.GetFile("file");
+            if (file is null || file.Length == 0)
+            {
+                return Results.Problem(
+                    title: "No file uploaded",
+                    detail: "The 'file' field is required and must not be empty.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            Guid? datasetId = null;
+            var datasetField = form["datasetId"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(datasetField))
+            {
+                if (!Guid.TryParse(datasetField, out var parsed) || parsed == Guid.Empty)
+                {
+                    return Results.Problem(
+                        title: "Invalid dataset id",
+                        detail: "datasetId must be a non-empty GUID.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                datasetId = parsed;
+            }
+
+            var idempotencyKey = request.Headers["Idempotency-Key"].FirstOrDefault();
+            var sheet = form["sheet"].FirstOrDefault();
+
+            await using var stream = file.OpenReadStream();
+            var result = await importService.ImportAsync(
+                stream,
+                file.FileName,
+                CurrentUser.RequireUserId(user),
+                string.IsNullOrWhiteSpace(sheet) ? null : sheet,
+                string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey,
+                datasetId,
+                cancellationToken);
+
+            return Results.Created(
+                $"/api/v1/datasets/{result.DatasetId}",
+                new ImportResponse(
+                    result.ImportJobId,
+                    result.DatasetId,
+                    result.DatasetVersionId,
+                    result.DashboardId,
+                    result.VersionNumber,
+                    result.ReusedExisting));
+        })
+            .RequireAuthorization(AuthPolicies.DataWrite)
+            .DisableAntiforgery();
+
+        return app;
+    }
+}

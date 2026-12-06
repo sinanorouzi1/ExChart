@@ -4,12 +4,13 @@ using ExChart.Domain.Persistence;
 using ExChart.Infrastructure.Importing;
 using ExChart.Infrastructure.Persistence;
 using ExChart.Infrastructure.Tenancy;
+using ExChart.TestSupport;
 using Xunit;
 
 namespace ExChart.Persistence.Tests;
 
 [Collection(PostgresCollectionDefinition.Name)]
-public abstract class PersistenceTestBase(PostgresFixture fixture)
+public abstract class PersistenceTestBase(PostgresDatabaseFixture fixture)
 {
     protected const string SalesCsv = """
         Date,Region,Product,Units,SalesAmount,CostAmount,CustomerID
@@ -21,7 +22,7 @@ public abstract class PersistenceTestBase(PostgresFixture fixture)
         2024-03-25,East,Gamma,4,"$2,000.00","$1,100.00",C-004
         """;
 
-    protected PostgresFixture Fixture { get; } = fixture;
+    protected PostgresDatabaseFixture Fixture { get; } = fixture;
 
     protected ExChartDbContext ContextFor(Guid organizationId) => Fixture.CreateContext(organizationId);
 

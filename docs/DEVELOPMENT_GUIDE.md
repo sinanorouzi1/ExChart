@@ -14,11 +14,17 @@ dotnet build ExChart.sln
 dotnet test ExChart.sln
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 
-# persistence: apply migrations, then run integration tests against a real server
+# persistence: apply migrations, then run integration and API tests against a real server
 export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=postgres'
 dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
 export EXCHART_TEST_POSTGRES='Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres'
 dotnet test tests/ExChart.Persistence.Tests
+dotnet test tests/ExChart.Api.Tests
+
+# run with authentication (outside Development the signing key is mandatory)
+export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
+export Auth__SigningKey='at-least-32-characters-for-local-development'
+dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 
 # add a migration after changing the model
 dotnet ef migrations add <Name> --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
@@ -60,6 +66,18 @@ Dependencies point inward: Api -> Analytics -> Domain. Never reference Api from 
 - GUID keys are application-generated; keep `ValueGeneratedNever` so new children of an existing
   aggregate are inserted, not updated.
 
+## Auth and endpoint rules
+
+- Read the tenant only from the validated `org` claim; never accept an organisation id from a body,
+  query or header. The API re-checks membership in the database on every authenticated request.
+- Every new data endpoint must declare `AuthPolicies.DataRead` or `DataWrite`, and needs an
+  anonymous-401 plus insufficient-role-403 test in `tests/ExChart.Api.Tests`.
+- Add a member's role to `AuthPolicies` deliberately; do not infer permissions in endpoint code.
+- Never log or return access/refresh tokens. Refresh tokens are stored hashed and rotate; keep
+  reuse detection intact.
+- Authentication configuration lives under `Auth`; the signing key must come from the secret store
+  and be at least 32 characters.
+
 ## Adding a type inference rule
 
 1. Add the parse attempt in `TypeInference` in the documented precedence order.
@@ -91,5 +109,5 @@ dataset looks wrong, start from those fields rather than instrumenting parsers.
 - In-memory execution caps at 250,000 rows.
 - Persistence is synchronous inside the request path; the worker and checkpoints are not built.
 - Row-Level Security is not enabled; tenant isolation is application-level with tests.
-- The API has no authentication; persistence is registered but not exposed over HTTP.
+- Authentication has no email verification, password reset, MFA, invitations or audit log.
 - No frontend; the API contract is the integration point.

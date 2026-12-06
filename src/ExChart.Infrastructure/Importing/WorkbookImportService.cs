@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ExChart.Infrastructure.Importing;
 
 public sealed record PersistedImport(
+    Guid ImportJobId,
     Guid DatasetId,
     Guid DatasetVersionId,
     Guid DashboardId,
@@ -123,7 +124,7 @@ public sealed class WorkbookImportService(
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return new PersistedImport(dataset.Id, version.Id, dashboard.Id, versionNumber, ReusedExisting: false);
+            return new PersistedImport(job.Id, dataset.Id, version.Id, dashboard.Id, versionNumber, ReusedExisting: false);
         }
         catch (Exception exception)
         {
@@ -178,6 +179,7 @@ public sealed class WorkbookImportService(
             })
         {
             return new PersistedImport(
+                existing.Id,
                 existing.DatasetId.Value,
                 existing.ResultDatasetVersionId.Value,
                 existing.ResultDashboardId.Value,

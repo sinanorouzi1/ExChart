@@ -1,21 +1,70 @@
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using ExChart.Analytics;
 using ExChart.Analytics.Ingestion;
+using ExChart.Api.Endpoints;
+using ExChart.Api.Identity;
 using ExChart.Infrastructure;
+using ExChart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddSingleton<AnalysisPipeline>();
 
-// Persistence is opt-in until the identity layer can resolve a tenant and user. Registering it
-// without authentication would create an unscoped, unauthorised write surface.
 var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
-if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+var persistenceEnabled = !string.IsNullOrWhiteSpace(postgresConnectionString);
+var usedEphemeralSigningKey = false;
+
+if (persistenceEnabled)
 {
-    builder.Services.AddExChartPersistence(postgresConnectionString);
+    // A configured key is mandatory outside Development. Inside Development an ephemeral key keeps
+    // the host runnable, at the cost of invalidating tokens on restart; it is logged loudly.
+    var signingKey = builder.Configuration["Auth:SigningKey"];
+    if (string.IsNullOrWhiteSpace(signingKey))
+    {
+        if (!builder.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "Auth:SigningKey must be configured with at least 32 characters before the API can start.");
+        }
+
+        signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        builder.Configuration["Auth:SigningKey"] = signingKey;
+        usedEphemeralSigningKey = true;
+    }
+
+    builder.Services.AddExChartPersistence(postgresConnectionString!);
+    builder.Services.AddExChartIdentity(builder.Configuration);
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer();
+    builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+        .Configure<AccessTokenService>((options, tokens) =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = tokens.CreateValidationParameters();
+        });
+
+    builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy(AuthPolicies.DataRead, policy =>
+            policy.RequireClaim("role", AuthPolicies.Readers));
+        options.AddPolicy(AuthPolicies.DataWrite, policy =>
+            policy.RequireClaim("role", AuthPolicies.Writers));
+        options.AddPolicy(AuthPolicies.OrganizationManage, policy =>
+            policy.RequireClaim("role", AuthPolicies.Administrators));
+    });
 }
+else
+{
+    builder.Services.AddAuthorization();
+}
+
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -35,14 +84,35 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+if (usedEphemeralSigningKey)
+{
+    LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2, "EphemeralSigningKey"),
+        "Auth:SigningKey is not configured. Using an ephemeral development key; " +
+        "all issued tokens become invalid when the process restarts.")(app.Logger, null);
+}
+
+if (persistenceEnabled)
+{
+    app.UseAuthentication();
+    app.UseMiddleware<TenantResolutionMiddleware>();
+    app.UseAuthorization();
+}
+
 app.MapGet("/", () => Results.Text(
-    "ExChart API. Milestone scope: workbook analysis (POST /api/v1/imports/analyze). " +
-    "Authentication, persistence and dashboards are not implemented yet.",
+    persistenceEnabled
+        ? "ExChart API. Workbook analysis: POST /api/v1/imports/analyze. " +
+          "Accounts: POST /api/v1/auth/register, POST /api/v1/auth/login. " +
+          "Persisted imports, datasets and dashboards require a bearer token."
+        : "ExChart API. Milestone scope: workbook analysis (POST /api/v1/imports/analyze). " +
+          "Configure ConnectionStrings:Postgres to enable accounts and persistence.",
     "text/plain"));
 
 app.MapGet("/api/v1/health", () => Results.Ok(new
 {
     status = "healthy",
+    persistence = persistenceEnabled,
     utc = DateTimeOffset.UtcNow,
 }));
 
@@ -87,4 +157,12 @@ app.MapPost("/api/v1/imports/analyze", async (
     }
 }).DisableAntiforgery();
 
+if (persistenceEnabled)
+{
+    app.MapAuthEndpoints();
+    app.MapDataEndpoints();
+}
+
 app.Run();
+
+public partial class Program;

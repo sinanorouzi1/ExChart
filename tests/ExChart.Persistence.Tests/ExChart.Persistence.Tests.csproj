@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ExChart.Analytics\ExChart.Analytics.csproj" />
     <ProjectReference Include="..\..\src\ExChart.Infrastructure\ExChart.Infrastructure.csproj" />
+    <ProjectReference Include="..\ExChart.TestSupport\ExChart.TestSupport.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

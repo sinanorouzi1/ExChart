@@ -6,8 +6,9 @@ can actually support.
 
 ## Status (honest)
 
-This repository currently contains **Milestone 1 (foundation) plus the analytical core of
-Milestone 4-6**. It is not yet a shippable product, and nothing here should be deployed publicly.
+This repository contains **Milestone 1 (foundation), the analytical core of Milestones 4-6, the
+persistence layer, and the first authentication/tenancy slice of Milestone 2**. It is not yet a
+shippable product, and nothing here should be deployed publicly.
 
 | Area | State |
 | --- | --- |
@@ -19,24 +20,38 @@ Milestone 4-6**. It is not yet a shippable product, and nothing here should be d
 | PostgreSQL persistence with EF Core migrations (users, organisations, members, datasets, versions, columns, profiles, quality, metrics, dimensions, import jobs, dashboards) | Implemented, migration applied and tested |
 | Tenant-scoped repositories with EF query filters and cross-tenant isolation tests | Implemented, tested |
 | Persisting analysis results (dataset version + generated dashboard in one transaction) | Implemented, tested |
-| Identity provider, authentication, RBAC enforcement, Row-Level Security | **Not started** (tables and repositories exist; no sign-in yet) |
+| Password authentication, JWT access tokens, rotating refresh tokens with reuse detection, lockout | Implemented, tested |
+| Tenant resolution from the validated token, per-request membership check, role policies | Implemented, tested |
+| HTTP endpoints for imports, datasets and dashboards (bearer token required) | Implemented, exercised live |
+| Email verification, password reset, invitations, MFA, Row-Level Security, audit log | **Not started** |
 | DuckDB/Parquet analytical store, background import workers | **Not started** (in-memory engine today) |
 | Licensing, reporting, AI assistant, collaboration, admin UI | **Not started** |
 | Web application (Next.js, design system, dashboards, studio) | **Not started** |
 
-The API has no authentication, so it is a development surface only. See
-[docs/ROADMAP_AND_STATUS.md](docs/ROADMAP_AND_STATUS.md) for the milestone ledger and
+The API has password authentication and per-organisation authorisation, but no email
+verification, MFA, rate limiting or Row-Level Security; it remains a development surface. See
+[docs/STATUS.md](docs/STATUS.md) for what is done, what remains and the next steps, and
 [docs/SECURITY.md](docs/SECURITY.md) for the controls required before any deployment.
 
 ## Quick start
 
-Requires the .NET 9 SDK. No database is needed for the current analysis endpoint.
+Requires the .NET 9 SDK. Workbook analysis works without a database; accounts, imports and
+dashboards need PostgreSQL and a signing key.
 
 ```bash
 dotnet build ExChart.sln
 dotnet test ExChart.sln
+
+# apply migrations, then run with persistence and authentication
+export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=postgres'
+dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
+export ConnectionStrings__Postgres="$EXCHART_POSTGRES"
+export Auth__SigningKey='change-me-at-least-32-characters-long-key'
 dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 ```
+
+`Auth__SigningKey` is mandatory outside Development. In Development an ephemeral key is generated
+and logged, but tokens then do not survive a restart.
 
 Persistence tests need a PostgreSQL server. Point them at one or use the documented local
 instance:
@@ -51,11 +66,19 @@ export EXCHART_POSTGRES='Host=127.0.0.1;Port=5432;Database=exchart;Username=post
 dotnet ef database update --project src/ExChart.Infrastructure --startup-project src/ExChart.Infrastructure
 ```
 
-Analyse a workbook:
+Register, import and read the result:
 
 ```bash
-curl -F 'file=@samples/sales-sample.csv' http://127.0.0.1:5099/api/v1/imports/analyze
+curl -X POST http://127.0.0.1:5099/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"owner@example.test","displayName":"Owner","password":"Correct-Horse-Battery-9","organizationName":"Acme","organizationSlug":"acme"}'
+# copy accessToken, then:
+curl -H "Authorization: Bearer $TOKEN" -F 'file=@samples/sales-sample.csv' \
+  http://127.0.0.1:5099/api/v1/imports
 ```
+
+Stateless analysis without an account remains available at
+`POST /api/v1/imports/analyze`:
 
 The response includes the column profiles, the data-quality score with its methodology, the
 semantic model, the dashboard plan, and insights derived from computed aggregates.
@@ -69,6 +92,8 @@ src/ExChart.Infrastructure/    EF Core + PostgreSQL, tenant filters, repositorie
 src/ExChart.Api/               ASP.NET Core minimal API host
 tests/ExChart.Analytics.Tests/     xUnit tests over real CSV/XLSX inputs
 tests/ExChart.Persistence.Tests/   PostgreSQL integration and cross-tenant isolation tests
+tests/ExChart.Api.Tests/           HTTP auth, tenancy and endpoint tests against the real host
+tests/ExChart.TestSupport/         throwaway PostgreSQL database fixture
 samples/                       Sample data
 docs/                          Architecture, data processing, API, security and status documents
 ```
@@ -78,7 +103,7 @@ docs/                          Architecture, data processing, API, security and 
 - [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/ARCHITECTURE_DECISIONS.md)
 - [Data processing rules](docs/DATA_PROCESSING.md) and [analytics engine](docs/ANALYTICS_ENGINE.md)
 - [API](docs/API_DOCUMENTATION.md), [security](docs/SECURITY.md), [licensing](docs/LICENSING.md)
-- [Testing](docs/TESTING.md), [development guide](docs/DEVELOPMENT_GUIDE.md)
+- [Delivery status](docs/STATUS.md), [testing](docs/TESTING.md), [development guide](docs/DEVELOPMENT_GUIDE.md)
 - [Target database design](docs/DATABASE_DESIGN.md), [ER diagram](docs/ER_DIAGRAM.md)
 - [Design system specification](docs/DESIGN_SYSTEM.md), [deployment](docs/DEPLOYMENT.md)
 - [Roadmap and status](docs/ROADMAP_AND_STATUS.md)

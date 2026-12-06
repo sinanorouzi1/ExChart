@@ -5,13 +5,14 @@ using ExChart.Domain.Dashboards;
 using ExChart.Domain.Persistence;
 using ExChart.Infrastructure.Importing;
 using ExChart.Infrastructure.Tenancy;
+using ExChart.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace ExChart.Persistence.Tests;
 
 [Collection(PostgresCollectionDefinition.Name)]
-public sealed class ImportPersistenceTests(PostgresFixture fixture) : PersistenceTestBase(fixture)
+public sealed class ImportPersistenceTests(PostgresDatabaseFixture fixture) : PersistenceTestBase(fixture)
 {
     [Fact]
     public async Task ImportPersistsVersionColumnsMetricsAndDashboard()

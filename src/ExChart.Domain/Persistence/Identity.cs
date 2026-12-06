@@ -16,6 +16,12 @@ public sealed class User
 
     public bool IsActive { get; set; } = true;
 
+    public int FailedLoginCount { get; set; }
+
+    public DateTimeOffset? LockoutEnd { get; set; }
+
+    public DateTimeOffset PasswordChangedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public List<OrganizationMember> Memberships { get; set; } = [];
@@ -72,6 +78,34 @@ public sealed class Organization
             CreatedAt = now,
         };
     }
+}
+
+/// <summary>
+/// One rotation of a refresh token. Tokens are stored hashed; the plaintext exists only in the
+/// response to the client. A session is the chain of rotations sharing <see cref="SessionId"/>.
+/// This table is deliberately not tenant-filtered: the refresh endpoint has no resolved tenant and
+/// must find the token before it can prove which organisation the session belongs to.
+/// </summary>
+public sealed class RefreshToken
+{
+    public Guid Id { get; set; }
+
+    public Guid UserId { get; set; }
+
+    public Guid OrganizationId { get; set; }
+
+    public Guid SessionId { get; set; }
+
+    /// <summary>Base64 SHA-256 of the opaque token. The token itself is never stored.</summary>
+    public string TokenHash { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? RevokedAt { get; set; }
+
+    public Guid? ReplacedByTokenId { get; set; }
 }
 
 public enum OrganizationRole

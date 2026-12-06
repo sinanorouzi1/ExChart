@@ -2,6 +2,7 @@ using ExChart.Domain.Persistence;
 using ExChart.Infrastructure.Importing;
 using ExChart.Infrastructure.Repositories;
 using ExChart.Infrastructure.Tenancy;
+using ExChart.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -12,7 +13,7 @@ namespace ExChart.Persistence.Tests;
 /// organisations that own identically shaped data.
 /// </summary>
 [Collection(PostgresCollectionDefinition.Name)]
-public sealed class TenantIsolationTests(PostgresFixture fixture) : PersistenceTestBase(fixture)
+public sealed class TenantIsolationTests(PostgresDatabaseFixture fixture) : PersistenceTestBase(fixture)
 {
     [Fact]
     public async Task DatasetReadsAreScopedToTheActiveOrganisation()

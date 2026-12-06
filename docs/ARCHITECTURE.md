@@ -20,13 +20,13 @@ without a measured scaling benefit.
                        +---------------v---------------+
                        |      ExChart.Api (host)       |
                        |  authN/authZ, validation,     |
-                       |  rate limits, problem details |  API: analysis only today
+                       |  tenant resolution, problems  |  API: auth + imports + data
                        +---+---------+---------+-------+
                            |         |         |
           +----------------v+  +-----v------+  +v--------------------+
           | Identity &      |  | Import /   |  | Analytics &         |
           | Organisation    |  | Dataset    |  | Semantic layer      |
-          | *design*        |  | *partial*  |  | *implemented core*  |
+          | *implemented*   |  | *implemented* |  | *implemented core*  |
           +--------+--------+  +-----+------+  +----------+----------+
                    |                 |                    |
           +--------v---------+  +----v-----------+  +-----v-----------+
@@ -63,10 +63,10 @@ Api  ---> Analytics ---> Domain
 
 | # | Module | Responsibility | State |
 | --- | --- | --- | --- |
-| 1 | Identity | Accounts, sessions, MFA, OIDC | not started |
-| 2 | Organisations | Tenants, membership, invitations | schema + persistence implemented; invitations and API not started |
-| 3 | RBAC | Roles, permissions, policy enforcement | membership role persisted; enforcement not started |
-| 4 | Tenancy | Tenant resolution and isolation | query filters + scoped repositories implemented and tested; principal-based resolution and RLS pending |
+| 1 | Identity | Accounts, sessions, MFA, OIDC | password auth, JWT access tokens, rotating refresh sessions implemented; verification, reset, MFA, OIDC pending |
+| 2 | Organisations | Tenants, membership, invitations | creation, listing and switching implemented; invitations and member administration pending |
+| 3 | RBAC | Roles, permissions, policy enforcement | role claim + read/write policies implemented and denial-tested; per-resource permissions pending |
+| 4 | Tenancy | Tenant resolution and isolation | principal-based resolution, membership re-check, query filters and scoped repositories implemented and tested; RLS pending |
 | 5 | Licensing | Signed perpetual licences, entitlements | design |
 | 6 | Datasets | Dataset metadata and versions | implemented with persistence and versioning |
 | 7 | Storage | Object storage and references | design |
@@ -122,20 +122,23 @@ and the generated dashboard draft (sections, widgets, metric links, filters, ins
 transaction. Failed imports leave the job `Failed` with a message and no version. Idempotency keys
 reuse a completed import; importing into an existing dataset creates the next version.
 
-The HTTP request path remains design because authentication does not exist yet:
+The implemented HTTP path is:
 
-1. Client uploads to `POST /api/v1/imports`, authenticated and authorised against the organisation.
-2. The API validates size/type, streams the file to object storage under a random key, and writes
-   an `ImportJob` row in `pending` state (idempotency key honoured).
-3. A worker claims the job, stores a checkpoint per stage, runs the same pure pipeline, and writes
-   dataset metadata, profiles and a generated dashboard draft transactionally.
-4. Progress and terminal state are observable via `GET /api/v1/imports/{id}/status`; retries are
-   idempotent per stage.
-5. Temporary files are removed after success or terminal failure.
+1. `POST /api/v1/auth/register` or `/login` issues a 15-minute access token and a rotating refresh
+   token; membership determines the organisation and role.
+2. Every authenticated request resolves the tenant from the token, re-checks membership and applies
+   a read or import policy.
+3. `POST /api/v1/imports` reads the multipart workbook into memory, honours `Idempotency-Key`, and
+   calls `WorkbookImportService` synchronously, returning the dataset version and dashboard ids.
+4. `GET /api/v1/datasets/{id}` and `/dashboards/{id}` return tenant-scoped projections.
+
+Still design: object storage, a durable worker that claims an `ImportJob`, per-stage checkpoints,
+retries, cancellation (`GET /imports/{id}/status`, `POST /imports/{id}/cancel`) and temporary-file
+cleanup.
 
 ## 6. Non-goals for the current milestone
 
 - No public deployment of the API.
-- No persisted dashboards or datasets.
+- No web application, background worker or object storage yet.
 - No AI calls and no model-generated SQL.
 - No claim of ISO 27001, SOC 2 or similar certification.

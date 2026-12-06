@@ -4,14 +4,14 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
 
-namespace ExChart.Persistence.Tests;
+namespace ExChart.TestSupport;
 
 /// <summary>
 /// Provisions a throwaway database per test run, applies the real migrations, and drops it
 /// afterwards. Set EXCHART_TEST_POSTGRES to point at a server; the default matches the documented
 /// local development instance.
 /// </summary>
-public sealed class PostgresFixture : IAsyncLifetime
+public sealed class PostgresDatabaseFixture : IAsyncLifetime
 {
     private readonly string _baseConnectionString =
         Environment.GetEnvironmentVariable("EXCHART_TEST_POSTGRES")
@@ -21,13 +21,16 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public DbContextOptions<ExChartDbContext> Options { get; private set; } = null!;
 
+    /// <summary>Connection string for the migrated throwaway database.</summary>
+    public string ConnectionString => DatabaseConnectionString(_databaseName);
+
     public async Task InitializeAsync()
     {
         _databaseName = $"exchart_test_{Guid.NewGuid():N}";
         await ExecuteOnMaintenanceDatabaseAsync($"CREATE DATABASE \"{_databaseName}\"");
 
         var options = new DbContextOptionsBuilder<ExChartDbContext>()
-            .UseNpgsql(DatabaseConnectionString(_databaseName), npgsql => npgsql.MigrationsAssembly(
+            .UseNpgsql(ConnectionString, npgsql => npgsql.MigrationsAssembly(
                 typeof(ExChartDbContext).Assembly.GetName().Name))
             .UseSnakeCaseNamingConvention();
 
@@ -65,8 +68,3 @@ public sealed class PostgresFixture : IAsyncLifetime
         new NpgsqlConnectionStringBuilder(_baseConnectionString) { Database = database }.ConnectionString;
 }
 
-[CollectionDefinition(Name)]
-public sealed class PostgresCollectionDefinition : ICollectionFixture<PostgresFixture>
-{
-    public const string Name = "postgres";
-}

@@ -26,7 +26,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.ColumnTopValue", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -69,7 +68,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.Dashboard", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -124,7 +122,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardFilterEntity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -179,7 +176,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardInsightEntity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -226,7 +222,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardSectionEntity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -266,7 +261,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DashboardWidgetEntity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -318,7 +312,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.Dataset", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -362,7 +355,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DatasetColumn", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -485,7 +477,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.DatasetVersion", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -548,7 +539,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.Dimension", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -611,7 +601,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.ImportJob", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -694,7 +683,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.Metric", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -789,7 +777,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.Organization", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -851,7 +838,6 @@ namespace ExChart.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ExChart.Domain.Persistence.QualityIssue", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -895,10 +881,65 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                     b.ToTable("quality_issues", (string)null);
                 });
 
+            modelBuilder.Entity("ExChart.Domain.Persistence.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("ReplacedByTokenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaced_by_token_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refresh_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_refresh_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_refresh_tokens_user_id");
+
+                    b.HasIndex("SessionId", "RevokedAt")
+                        .HasDatabaseName("ix_refresh_tokens_session_id_revoked_at");
+
+                    b.ToTable("refresh_tokens", (string)null);
+                });
+
             modelBuilder.Entity("ExChart.Domain.Persistence.User", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -918,15 +959,27 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(320)")
                         .HasColumnName("email");
 
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_login_count");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lockout_end");
 
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)")
                         .HasColumnName("normalized_email");
+
+                    b.Property<DateTimeOffset>("PasswordChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_changed_at");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -1092,6 +1145,16 @@ namespace ExChart.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_quality_issues_dataset_versions_dataset_version_id");
+                });
+
+            modelBuilder.Entity("ExChart.Domain.Persistence.RefreshToken", b =>
+                {
+                    b.HasOne("ExChart.Domain.Persistence.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_tokens_users_user_id");
                 });
 
             modelBuilder.Entity("ExChart.Domain.Persistence.WidgetMetric", b =>
