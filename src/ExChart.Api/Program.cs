@@ -7,14 +7,40 @@ using ExChart.Api.Identity;
 using ExChart.Infrastructure;
 using ExChart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddSingleton<AnalysisPipeline>();
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "ExChart API",
+        Version = "v1",
+        Description = "Intelligent business intelligence for structured data.",
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "JWT access token. Format: \"Bearer {token}\".",
+    });
+
+    options.OperationFilter<AllowAnonymousOperationFilter>();
+});
 
 var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
 var persistenceEnabled = !string.IsNullOrWhiteSpace(postgresConnectionString);
@@ -83,6 +109,13 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+app.UseSwagger();
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "ExChart API v1");
+    options.RoutePrefix = "swagger";
+});
 
 if (usedEphemeralSigningKey)
 {
@@ -164,5 +197,39 @@ if (persistenceEnabled)
 }
 
 app.Run();
+
+internal sealed class AllowAnonymousOperationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        var endpointMetadata = context.ApiDescription.ActionDescriptor.EndpointMetadata;
+        if (endpointMetadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security = new List<OpenApiSecurityRequirement>();
+            return;
+        }
+
+        if (endpointMetadata.OfType<IAuthorizeData>().Any())
+        {
+            operation.Security = new List<OpenApiSecurityRequirement>
+            {
+                new()
+                {
+                    {
+                        new OpenApiSecurityScheme
+                        {
+                            Reference = new OpenApiReference
+                            {
+                                Type = ReferenceType.SecurityScheme,
+                                Id = "Bearer",
+                            },
+                        },
+                        Array.Empty<string>()
+                    },
+                },
+            };
+        }
+    }
+}
 
 public partial class Program;
