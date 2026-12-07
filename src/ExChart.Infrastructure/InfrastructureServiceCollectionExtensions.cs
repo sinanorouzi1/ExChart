@@ -89,10 +89,34 @@ public static class InfrastructureServiceCollectionExtensions
             }, "App configuration is invalid: PublicUrl must be absolute and the token lifetimes must be in range.")
             .ValidateOnStart();
 
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
+            .Validate(options =>
+            {
+                try
+                {
+                    options.Validate();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }, "Email configuration is invalid.")
+            .ValidateOnStart();
+
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<PasswordHasher>();
         services.AddSingleton<AccessTokenService>();
-        services.TryAddSingleton<IEmailSender, LoggingEmailSender>();
+        var emailOptions = configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
+        if (!string.IsNullOrWhiteSpace(emailOptions.Host))
+        {
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        }
+        else
+        {
+            services.TryAddSingleton<IEmailSender, LoggingEmailSender>();
+        }
         services.AddScoped<AuthService>();
         services.AddScoped<AccountLifecycleService>();
         services.AddScoped<OrganizationAdministrationService>();

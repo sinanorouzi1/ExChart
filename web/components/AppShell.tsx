@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { api, clearSession, useSession } from "@/lib/api";
 
 const NAV = [
@@ -25,12 +25,17 @@ export function AppShell({
   const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     if (session === null) {
       router.replace("/login");
     }
   }, [session, router]);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
 
   if (!session) {
     return <div className="main">Loading…</div>;
@@ -54,12 +59,23 @@ export function AppShell({
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span className="brand-mark">E</span>
-          ExChart
-        </Link>
+        <div className="brand-row">
+          <Link href="/" className="brand">
+            <span className="brand-mark">E</span>
+            ExChart
+          </Link>
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-label="Toggle navigation"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            {navOpen ? "×" : "☰"}
+          </button>
+        </div>
 
-        <nav className="nav">
+        <nav className={`nav ${navOpen ? "open" : ""}`}>
           {NAV.map((item) => (
             <Link
               key={item.href}
