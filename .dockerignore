@@ -1,0 +1,16 @@
+.git
+.gitignore
+.devpg
+**/bin/
+**/obj/
+**/node_modules/
+**/.next/
+tests/
+docs/
+web/
+samples/
+*.log
+*.tmp
+.env
+.env.*
+!.env.example

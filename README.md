@@ -29,6 +29,7 @@ logged rather than delivered, and nothing here should be deployed publicly.
 | MFA, audit log | **Not started** |
 | Dashboard computed values, editing, publishing and immutable version snapshots | Implemented, tested |
 | Next.js web application: auth, verification, reset, imports, datasets, dashboards with charts, team | Implemented, production build passes |
+| Docker images (multi-stage API, one-shot migration job, Next.js standalone) and a Compose stack | Implemented; publish/build verified, images not built in this environment |
 | DuckDB/Parquet analytical store, background import workers | **Not started** (in-memory engine today) |
 | Licensing, reporting, AI assistant, collaboration, admin console | **Not started** |
 
@@ -57,6 +58,21 @@ dotnet run --project src/ExChart.Api --urls http://127.0.0.1:5099
 # web app (proxies /api to http://127.0.0.1:5099)
 cd web && npm install && npm run dev
 ```
+
+### Docker Compose
+
+Run the whole stack — PostgreSQL, the migration job, the API and the web app — in containers:
+
+```bash
+cp .env.example .env   # set AUTH_SIGNING_KEY (32+ characters) and POSTGRES_PASSWORD
+docker compose up --build -d
+```
+
+Open <http://localhost:3000>. Only the web port is published on all interfaces; PostgreSQL and the
+API are bound to localhost and reached over the Compose network. The stack has no TLS, no worker and
+no object storage yet, so keep it behind a reverse proxy. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for services, operations, configuration and the exact
+verification status.
 
 `Auth__SigningKey` is mandatory outside Development. In Development an ephemeral key is generated
 and logged, but tokens then do not survive a restart.

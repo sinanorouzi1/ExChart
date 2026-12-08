@@ -1,6 +1,6 @@
 # Delivery status
 
-Last updated: 2026-12-06. This is the living snapshot; `ROADMAP_AND_STATUS.md` holds the milestone
+Last updated: 2026-12-08. This is the living snapshot; `ROADMAP_AND_STATUS.md` holds the milestone
 ledger and `SECURITY.md` the control-by-control posture.
 
 ## Done
@@ -29,6 +29,7 @@ ledger and `SECURITY.md` the control-by-control posture.
 | Dashboard editing, publishing, unpublishing, immutable version snapshots and restore | Implemented, tested |
 | OpenAPI/Swagger UI | Implemented |
 | Next.js 15 web application (auth, verification, password reset, dashboards with charts, imports, datasets, team) | Implemented, production build passes |
+| Docker: multi-stage API image, one-shot migration target, Next.js standalone web image, Compose stack with PostgreSQL and health checks | Implemented; publish/standalone build verified, images not built here (no Docker daemon) |
 | MFA, audit log, background worker, object storage, reporting, AI, licensing | Not started |
 
 ## Verified in the latest delivery

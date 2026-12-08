@@ -1,0 +1,93 @@
+name: exchart
+
+x-postgres-connection: &postgres-connection "Host=postgres;Port=5432;Database=${POSTGRES_DB:-exchart};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-exchart}"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-exchart}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exchart}
+    ports:
+      # Localhost only: the API reaches the database over the compose network.
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies the checked-in EF Core migration once, then exits. The API waits for
+  # this to succeed, so `docker compose up` works on a fresh volume.
+  migrate:
+    image: exchart-api:migrate
+    build:
+      context: .
+      dockerfile: src/ExChart.Api/Dockerfile
+      target: migrate
+    environment:
+      EXCHART_POSTGRES: *postgres-connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: exchart-api:local
+    build:
+      context: .
+      dockerfile: src/ExChart.Api/Dockerfile
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Postgres: *postgres-connection
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:?Set AUTH_SIGNING_KEY in .env (32+ characters)}
+      App__PublicUrl: ${APP_PUBLIC_URL:-http://localhost:3000}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__EnableSsl: ${EMAIL_ENABLE_SSL:-true}
+      Email__UserName: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-noreply@exchart.local}
+    ports:
+      # Localhost only; the web app proxies /api to this service.
+      - "127.0.0.1:${API_PORT:-5099}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    image: exchart-web:local
+    build:
+      context: ./web
+      args:
+        # next.config.ts resolves /api rewrites at build time, so the image is
+        # compiled with the compose service name as the API origin.
+        EXCHART_API_URL: http://api:8080
+    environment:
+      EXCHART_API_URL: http://api:8080
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  pgdata:

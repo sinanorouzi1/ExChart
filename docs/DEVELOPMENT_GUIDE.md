@@ -5,7 +5,8 @@
 - .NET 9 SDK (the repository targets `net9.0` via `Directory.Build.props`).
 - PostgreSQL 16 for persistence work and for the persistence tests.
 - Node.js 20+ for the Next.js web application in `web/`.
-- Optional: Docker for the future PostgreSQL/MinIO topology (not required today).
+- Optional: Docker with the Compose plugin to run the whole stack in containers
+  (`docker compose up --build`; see [DEPLOYMENT.md](DEPLOYMENT.md)). Not required for local work.
 
 ## Commands
 

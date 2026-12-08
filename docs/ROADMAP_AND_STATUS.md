@@ -8,7 +8,7 @@ progress is described as complete. `docs/STATUS.md` is the short living summary.
 
 | Milestone | State | Notes |
 | --- | --- | --- |
-| 1. Architecture and foundation | **partial** | solution structure, strict build settings, domain model, architecture documents, ADRs, target DB design, design-system specification. Missing: PostgreSQL, Docker, CI pipeline file, design tokens in code. |
+| 1. Architecture and foundation | **partial** | solution structure, strict build settings, domain model, architecture documents, ADRs, target DB design, design-system specification. PostgreSQL and Docker images/Compose are in place. Missing: CI pipeline file, design tokens in code. |
 | 2. Identity and organisation | **partial** | password auth, JWT access tokens, rotating refresh sessions with reuse detection, lockout, organisation create/list/switch, principal-based tenant resolution, role policies, email verification, password reset, invitations, member role management, rate limiting and refresh-token cleanup are implemented and tested. Missing: MFA, audit log, a configured email provider. |
 | 3. Licensing | not started | Ed25519 design documented |
 | 4. Data ingestion | **partial** | CSV/XLSX/XLS parsing, header/range detection, type inference, multi-sheet selection, error handling, transactional persistence with versioning and idempotency, authenticated HTTP upload. Missing: object storage, async worker, checkpoints, retries, cancellation, preview UI. |
